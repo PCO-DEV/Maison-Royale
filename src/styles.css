@@ -30,3 +30,31 @@
 .contact-page b{font:20px 'Playfair Display',serif;color:#24221e}
 @media(max-width:850px){.page-nav{display:flex;position:static;background:transparent;padding:0;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:10px;font-size:10px;max-width:66%}.page-hero{padding:80px 8%}.full-menu .dish-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.story-page-grid,.reservation-page{gap:40px}.story-page-grid img{height:390px}}
 @media(max-width:600px){.page-nav{display:flex;position:static;background:transparent;padding:0;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:9px;max-width:62%;font-size:9px}.page-nav a{padding:5px 0}.page-nav .nav-cta{padding:7px 9px}.page-hero{min-height:330px;padding:65px 7%}.page-hero h1{font-size:43px}.full-menu .dish-grid,.story-page-grid,.reservation-page,.gallery-grid,.contact-page{grid-template-columns:1fr}.story-page-grid img{height:330px}.gallery-grid img{height:260px}.reservation-details{padding:28px 22px}}
+
+/* Expanded menu and home delivery */
+.menu-category-title{font-size:11px;letter-spacing:2.5px;color:#c8a96a;margin:0 0 30px;font-weight:700}
+.additional-menu{margin-top:85px;padding-top:55px;border-top:1px solid #49443a}
+.additional-dish-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 42px;text-align:left}
+.additional-dish{padding:22px 0;border-bottom:1px solid #39352e}
+.additional-dish-top{display:flex;justify-content:space-between;gap:12px;color:#c8a96a;font-size:9px;letter-spacing:1.4px}
+.additional-dish-top b{font-size:11px;letter-spacing:0;white-space:nowrap}
+.additional-dish h3{font:500 21px 'Playfair Display',serif;margin:10px 0 6px;color:#f5f0e7}
+.additional-dish p{font-size:11px;line-height:1.7;color:#aaa49a;margin:0}
+.delivery-layout{display:grid;grid-template-columns:.8fr 1.2fr;gap:9%;align-items:start;background:#f5f2ec}
+.delivery-intro{position:sticky;top:35px}
+.delivery-intro h2{font-size:clamp(38px,4.3vw,57px);color:#24221e}
+.delivery-intro h2 em{color:#a88951}
+.delivery-intro>p:not(.eyebrow){font-size:13px;line-height:2;color:#716d65}
+.delivery-contact{display:grid;gap:12px;margin-top:35px;padding-top:24px;border-top:1px solid #ddd6ca;font-size:12px;color:#716d65}
+.delivery-contact b{font:20px 'Playfair Display',serif;color:#24221e}
+.delivery-contact a{color:#987944;text-decoration:underline;text-underline-offset:4px}
+.delivery-form{background:#fff;padding:38px 40px;box-shadow:0 15px 50px #2820160d}
+.delivery-form h2{font:500 30px 'Playfair Display',serif;color:#24221e;margin:0 0 8px}
+.delivery-form-intro{font-size:11px;color:#888279;margin:0 0 26px}
+.delivery-form .form-grid label{font-size:10px;color:#706a60;letter-spacing:.5px;display:grid;gap:8px}
+.delivery-form input,.delivery-form select,.delivery-form textarea{width:100%;border:1px solid #e5e0d7;background:#faf9f6;padding:12px;color:#2c2923;outline-color:#c8a96a;font-size:12px;border-radius:0}
+.delivery-form textarea{resize:vertical;line-height:1.6}
+.delivery-form .submit{width:100%;margin-top:22px}
+.delivery-form .form-hint{display:block;color:#807969;line-height:1.7;margin-top:13px}
+@media(max-width:850px){.delivery-layout{grid-template-columns:1fr;gap:35px}.delivery-intro{position:static}.additional-dish-grid{gap:0 25px}}
+@media(max-width:600px){.additional-dish-grid{grid-template-columns:1fr}.additional-menu{margin-top:60px;padding-top:40px}.delivery-form{padding:28px 20px}.delivery-form .form-grid{grid-template-columns:1fr}.delivery-form .wide{grid-column:auto}}
