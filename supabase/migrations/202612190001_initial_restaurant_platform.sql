@@ -128,14 +128,30 @@ language sql
 stable
 security definer
 set search_path = ''
-as $$
+as $
   select exists (
     select 1
     from public.restaurant_members rm
     where rm.restaurant_id = target_restaurant_id
       and rm.user_id = (select auth.uid())
   );
-$$;
+$;
+
+create or replace function public.is_restaurant_admin(target_restaurant_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1
+    from public.restaurant_members rm
+    where rm.restaurant_id = target_restaurant_id
+      and rm.user_id = (select auth.uid())
+      and rm.role in ('owner', 'admin')
+  );
+$;
 
 alter table public.restaurants enable row level security;
 alter table public.restaurant_members enable row level security;
@@ -198,8 +214,8 @@ create policy "Public can view active categories for published restaurants"
 create policy "Members can manage menu categories"
   on public.menu_categories for all
   to authenticated
-  using (public.is_restaurant_member(restaurant_id))
-  with check (public.is_restaurant_member(restaurant_id));
+  using (public.is_restaurant_admin(restaurant_id))
+  with check (public.is_restaurant_admin(restaurant_id));
 
 create policy "Members can view menu items"
   on public.menu_items for select
