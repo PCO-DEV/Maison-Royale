@@ -68,3 +68,11 @@
 .dropdown-panel>a:hover{color:#d8bb82;background:#ffffff08}
 .dropdown-panel .dropdown-reserve{margin-top:8px;border:1px solid #9e8452;color:#e1c58b;justify-content:center}
 @media(max-width:600px){.header{padding:0 5%;height:76px}.brand{font-size:14px;gap:9px}.brand-mark{width:38px;height:38px}.brand small{font-size:7px;letter-spacing:1.3px}.dropdown-trigger{padding:11px 12px}.dropdown-panel{width:min(260px,90vw);right:0}}
+
+/* Image-led additional menu cards */
+.additional-dish{padding:0 0 25px;border-bottom:1px solid #39352e;overflow:hidden}
+.additional-dish-image{height:190px;overflow:hidden;margin-bottom:18px;background:#29251e}
+.additional-dish-image img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s ease}
+.additional-dish:hover .additional-dish-image img{transform:scale(1.045)}
+.additional-dish-top,.additional-dish h3,.additional-dish>p{margin-left:2px;margin-right:2px}
+@media(max-width:600px){.additional-dish-image{height:220px}}
