@@ -59,7 +59,7 @@ create table public.menu_items (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   foreign key (category_id, restaurant_id)
-    references public.menu_categories(id, restaurant_id) on delete set null
+    references public.menu_categories(id, restaurant_id) on delete set null (category_id)
 );
 
 create table public.orders (
