@@ -114,3 +114,5 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   html{scroll-behavior:auto}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+.contact-page>a.messenger-button{background:#c8a96a;color:#171510;justify-content:center;border:1px solid #b89450;transition:background .2s ease,color .2s ease}.contact-page>a.messenger-button:hover{background:#ddc28c}.contact-page>a.messenger-button svg{color:#171510}.contact-page>a.messenger-button b{color:#171510}
