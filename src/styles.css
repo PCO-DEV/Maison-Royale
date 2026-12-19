@@ -79,3 +79,19 @@
 
 /* Reservation request form channels */
 .reservation-send-label{margin:24px 0 12px;font-size:10px;font-weight:700;letter-spacing:1.8px;color:#8c744a}.reservation-actions{grid-template-columns:repeat(3,minmax(0,1fr))}.reservation-actions .button{padding:14px 10px;font-size:10px}.reservation-actions .outline{border-color:#b79a65;color:#80663e;background:transparent}.reservation-actions .outline:hover{background:#c8a96a;color:#171510}@media(max-width:600px){.reservation-actions{grid-template-columns:1fr}.reservation-actions .button{width:100%}}
+
+/* Structured home delivery meal selector */
+.order-builder{margin:28px 0;padding:22px;background:#f7f5f0;border:1px solid #e8e1d5}
+.order-builder-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.order-builder-heading h3{font:500 23px 'Playfair Display',serif;color:#24221e;margin:5px 0 0}
+.order-builder-heading>span{font-size:10px;color:#8c744a}
+.order-kicker{font-size:9px;letter-spacing:1.8px;color:#987944;font-weight:700;margin:0}
+.order-line{display:grid;grid-template-columns:1fr 1.5fr .65fr;gap:12px;align-items:end;padding:17px 0;border-top:1px solid #e5dfd4}
+.order-line-title{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;color:#6e6048;font-size:11px}
+.order-line label{display:grid;gap:8px;font-size:10px;color:#706a60}
+.order-line select,.order-line input{width:100%;min-width:0;padding:12px 9px;border:1px solid #e5e0d7;background:#fff;color:#2c2923;font:12px 'DM Sans',sans-serif;outline-color:#c8a96a}
+.order-line select:disabled{opacity:.6;background:#eeece7}
+.remove-meal{border:0;background:transparent;color:#98634d;font-size:10px;text-decoration:underline;cursor:pointer;padding:4px}
+.add-meal{width:100%;margin-top:14px;padding:13px;border:1px dashed #b79a65;background:transparent;color:#80663e;font-size:11px;letter-spacing:.5px;cursor:pointer}
+.add-meal:hover{background:#eee8dc}
+@media(max-width:600px){.order-builder{padding:16px}.order-line{grid-template-columns:1fr 1fr;gap:12px}.order-line-title{grid-column:1/-1}.order-line label:nth-of-type(2){grid-column:1/-1}.order-line .quantity-label{grid-column:1/-1}.order-builder-heading h3{font-size:21px}}
