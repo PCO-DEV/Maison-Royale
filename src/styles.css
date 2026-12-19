@@ -76,3 +76,6 @@
 .additional-dish:hover .additional-dish-image img{transform:scale(1.045)}
 .additional-dish-top,.additional-dish h3,.additional-dish>p{margin-left:2px;margin-right:2px}
 @media(max-width:600px){.additional-dish-image{height:220px}}
+
+/* Reservation request form channels */
+.reservation-send-label{margin:24px 0 12px;font-size:10px;font-weight:700;letter-spacing:1.8px;color:#8c744a}.reservation-actions{grid-template-columns:repeat(3,minmax(0,1fr))}.reservation-actions .button{padding:14px 10px;font-size:10px}.reservation-actions .outline{border-color:#b79a65;color:#80663e;background:transparent}.reservation-actions .outline:hover{background:#c8a96a;color:#171510}@media(max-width:600px){.reservation-actions{grid-template-columns:1fr}.reservation-actions .button{width:100%}}
