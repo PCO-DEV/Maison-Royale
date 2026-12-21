@@ -1,4 +1,5 @@
-import React, {useState} from 'react';
+import React, {useState, useEffect} from 'react';
+import {getSupabaseClient} from './lib/supabase';
 import {ArrowRight, Menu as MenuIcon, X, Phone, Mail, MapPin, Clock, MessageCircle, Instagram, Facebook} from 'lucide-react';
 const dishes=[
 {name:'Beef Wellington',type:'BRITISH CLASSIC',price:'₦38,000',desc:'Tender beef fillet, mushroom duxelles and golden puff pastry, served with a red-wine jus.',image:'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=1000&q=85'},
