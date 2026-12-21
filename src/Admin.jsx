@@ -131,6 +131,7 @@ export default function Admin() {
         <p style={{ color: '#927747', letterSpacing: 2, fontSize: 11 }}>MAISON ROYALE · OVERVIEW</p>
         <h1 style={{ font: 'clamp(30px,5vw,44px) Georgia,serif', fontWeight: 400, margin: '8px 0' }}>Good day.</h1>
         <p style={{ color: '#716d65', marginTop: 0 }}>Signed in as {workspace.user.email} · {workspace.role}</p>
+        <button onClick={() => loadWorkspace(workspace.user)} disabled={busy} style={{ border: '1px solid #b8955b', background: 'transparent', color: '#5c4829', padding: '9px 14px', borderRadius: 4, cursor: 'pointer' }}>Refresh dashboard</button>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, margin: '26px 0' }}>
           {[['Orders', data.counts.orders], ['Reservations', data.counts.reservations], ['Menu items', data.counts.menu]].map(([label, value]) => <Panel key={label}><p style={{ color: '#827969', fontSize: 12, margin: 0 }}>{label}</p><strong style={{ display: 'block', font: '36px Georgia,serif', marginTop: 8 }}>{value}</strong></Panel>)}
         </div>
@@ -138,7 +139,7 @@ export default function Admin() {
           <Panel><h2 style={sectionTitle}>Recent orders</h2>{data.orders.length ? data.orders.map(item => <div key={item.id} style={itemRow}><span><b>Order #{item.order_number}</b><small>{item.customer_name} · {date(item.created_at)}</small></span><span style={{ textAlign: 'right' }}><b>{money(item.total_minor)}</b><small>{item.status}</small></span></div>) : <p style={muted}>No orders have been recorded yet.</p>}</Panel>
           <Panel><h2 style={sectionTitle}>Reservations</h2>{data.reservations.length ? data.reservations.map(item => <div key={item.id} style={itemRow}><span><b>Booking #{item.reservation_number}</b><small>{item.customer_name} · {item.guest_count} guests</small></span><span style={{ textAlign: 'right' }}><b>{date(item.reservation_at)}</b><small>{item.status}</small></span></div>) : <p style={muted}>No reservations have been recorded yet.</p>}</Panel>
         </div>
-        <Panel style={{ marginTop: 18 }}><h2 style={sectionTitle}>Next steps</h2><p style={muted}>Your secure admin login and owner check are in place. The customer delivery and reservation forms still send requests through WhatsApp; they do not yet save records to this dashboard. We will connect those forms through protected server-side endpoints before treating these lists as live order management.</p><p style={{ fontSize: 11, color: '#8a8378' }}>Workspace: {workspace.restaurant.name}</p></Panel>
+        <Panel style={{ marginTop: 18 }}><h2 style={sectionTitle}>Next steps</h2><p style={muted}>Customer delivery orders and reservation requests are now saved through protected server-side endpoints before WhatsApp or email follow-up. Order subtotals are calculated from the server-side demo menu catalogue. Delivery fees and availability still require manual confirmation; no online payment is collected.</p><p style={{ fontSize: 11, color: '#8a8378' }}>Workspace: {workspace.restaurant.name}</p></Panel>
       </>}
       {!busy && session && !workspace && message && <Panel><p role="alert" style={alert}>{message}</p><button onClick={signOut} style={primaryButton}>Return to sign in</button></Panel>}
     </div>
