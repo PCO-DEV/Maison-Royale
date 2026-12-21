@@ -19,6 +19,20 @@ function ActionButton({ children, onClick, disabled, tone = 'gold' }) {
   }}>{children}</button>;
 }
 
+
+function Detail({ label, children }) {
+  return <div style={{ minWidth: 0, padding: '9px 0', borderBottom: '1px solid #eee9e0' }}><div style={{ color: '#81796d', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 5 }}>{label}</div><div style={{ color: '#29251f', fontSize: 13, lineHeight: 1.6, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{children || 'Not provided'}</div></div>;
+}
+function ContactActions({ phone, email, message }) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.startsWith('0')) digits = '234' + digits.slice(1);
+  return <div style={actionRow}>
+    {digits.length >= 10 && <a style={linkButton} href={'https://wa.me/' + digits + '?text=' + encodeURIComponent(message)} target="_blank" rel="noreferrer">Reply on WhatsApp</a>}
+    {phone && <a style={plainLinkButton} href={'tel:' + phone.replace(/[^+\d]/g, '')}>Call customer</a>}
+    {email && <a style={plainLinkButton} href={'mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent('Maison Royale') + '&body=' + encodeURIComponent(message)}>Reply by email</a>}
+  </div>;
+}
+
 export default function Admin() {
   const [supabase] = useState(() => getSupabaseClient());
   const [session, setSession] = useState(null);
@@ -190,19 +204,33 @@ export default function Admin() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 18 }}>
           <Panel>
             <h2 style={sectionTitle}>Recent orders</h2>
-            {data.orders.length ? data.orders.map(item => <article key={item.id} style={recordCard}>
-              <div style={recordTop}><div><b>Order #{item.order_number}</b><small>{item.customer_name} · {item.customer_phone}</small><small>{date(item.created_at)}</small></div><div style={{ textAlign: 'right' }}><b>{money(item.total_minor)}</b><small style={statusText}>{item.status.replaceAll('_', ' ')}</small></div></div>
-              <div style={actionRow}>{orderActions(item).map(([status, label, tone]) => <ActionButton key={status} tone={tone} disabled={actionKey === 'orders:' + item.id || !!actionKey} onClick={() => updateStatus('orders', item.id, status, 'Order #' + item.order_number + ' updated to ' + status.replaceAll('_', ' '))}>{actionKey === 'orders:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>
-              {!orderActions(item).length && <small style={muted}>No further actions for this order.</small>}
-            </article>) : <p style={muted}>No orders have been recorded yet.</p>}
+            {data.orders.length ? data.orders.map(item => <details key={item.id} style={recordCard}>
+              <summary style={summaryStyle}><span><b>Order #{item.order_number} · {item.customer_name}</b><small>{date(item.created_at)} · {item.status.replaceAll('_', ' ')}</small></span><span style={summaryHint}>Open full order ▼</span></summary>
+              <div style={detailsBody}>
+                <h3 style={subheading}>Customer details</h3>
+                <div style={detailGrid}><Detail label="Name">{item.customer_name}</Detail><Detail label="Phone">{item.customer_phone}</Detail><Detail label="Email">{item.customer_email}</Detail><Detail label="Order reference">#{item.order_number}</Detail></div>
+                <h3 style={subheading}>Delivery details</h3><div style={detailGrid}><Detail label="Address">{item.delivery_address}</Detail><Detail label="Area">{item.delivery_area}</Detail><Detail label="Landmark">{item.landmark}</Detail><Detail label="Requested delivery">{item.requested_delivery_at ? date(item.requested_delivery_at) : 'See notes below'}</Detail></div>
+                <h3 style={subheading}>Items ordered</h3>
+                {item.items?.length ? <div style={tableWrap}><table style={itemsTable}><thead><tr><th>Meal</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>{item.items.map(row => <tr key={row.id}><td>{row.item_name_snapshot}</td><td>{row.quantity}</td><td>{money(row.unit_price_minor)}</td><td>{money(row.line_total_minor)}</td></tr>)}</tbody></table></div> : <p style={muted}>No item breakdown found.</p>}
+                <div style={detailGrid}><Detail label="Subtotal">{money(item.subtotal_minor)}</Detail><Detail label="Delivery fee">{money(item.delivery_fee_minor)}</Detail><Detail label="Total recorded">{money(item.total_minor)}</Detail><Detail label="Payment preference">{item.payment_method}</Detail><Detail label="Payment status">{item.payment_status}</Detail><Detail label="Order status">{item.status}</Detail></div>
+                <h3 style={subheading}>Customer instructions / requested date and time</h3><Detail label="Message">{item.special_instructions}</Detail>
+                <h3 style={subheading}>Respond to customer</h3><ContactActions phone={item.customer_phone} email={item.customer_email} message={'Hello ' + item.customer_name + ', regarding your Maison Royale order #' + item.order_number + '. Current status: ' + item.status + '. We will confirm availability, delivery fee and payment arrangements. Please reply if you have questions.'}/>
+                <h3 style={subheading}>Manage order</h3><div style={actionRow}>{orderActions(item).map(([status, label, tone]) => <ActionButton key={status} tone={tone} disabled={!!actionKey} onClick={() => updateStatus('orders', item.id, status, 'Order #' + item.order_number + ' updated to ' + status)}>{actionKey === 'orders:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>
+              </div>
+            </details>) : <p style={muted}>No orders have been recorded yet.</p>}
           </Panel>
           <Panel>
             <h2 style={sectionTitle}>Reservations</h2>
-            {data.reservations.length ? data.reservations.map(item => <article key={item.id} style={recordCard}>
-              <div style={recordTop}><div><b>Booking #{item.reservation_number}</b><small>{item.customer_name} · {item.customer_phone}</small><small>{item.guest_count} guests · {date(item.reservation_at)}</small>{item.occasion && <small>Occasion: {item.occasion}</small>}{item.special_requests && <small>Note: {item.special_requests}</small>}</div><div style={{ textAlign: 'right' }}><small style={statusText}>{item.status}</small></div></div>
-              <div style={actionRow}>{reservationActions(item).map(([status, label, tone]) => <ActionButton key={status} tone={tone} disabled={actionKey === 'reservations:' + item.id || !!actionKey} onClick={() => updateStatus('reservations', item.id, status, 'Booking #' + item.reservation_number + ' ' + status)}>{actionKey === 'reservations:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>
-              {!reservationActions(item).length && <small style={muted}>No further actions for this reservation.</small>}
-            </article>) : <p style={muted}>No reservations have been recorded yet.</p>}
+            {data.reservations.length ? data.reservations.map(item => <details key={item.id} style={recordCard}>
+              <summary style={summaryStyle}><span><b>Reservation #{item.reservation_number} · {item.customer_name}</b><small>{date(item.reservation_at)} · {item.guest_count} guests · {item.status}</small></span><span style={summaryHint}>Open full reservation ▼</span></summary>
+              <div style={detailsBody}>
+                <h3 style={subheading}>Customer details</h3><div style={detailGrid}><Detail label="Name">{item.customer_name}</Detail><Detail label="Phone">{item.customer_phone}</Detail><Detail label="Email">{item.customer_email}</Detail><Detail label="Booking reference">#{item.reservation_number}</Detail></div>
+                <h3 style={subheading}>Reservation details</h3><div style={detailGrid}><Detail label="Preferred date and time">{date(item.reservation_at)}</Detail><Detail label="Number of guests">{item.guest_count}</Detail><Detail label="Occasion">{item.occasion}</Detail><Detail label="Current status">{item.status}</Detail></div>
+                <h3 style={subheading}>Special requests from customer</h3><Detail label="Message">{item.special_requests}</Detail>
+                <h3 style={subheading}>Respond to customer</h3><ContactActions phone={item.customer_phone} email={item.customer_email} message={'Hello ' + item.customer_name + ', regarding your Maison Royale reservation #' + item.reservation_number + ' for ' + date(item.reservation_at) + ' (' + item.guest_count + ' guests). Please contact us if you have questions.'}/>
+                <h3 style={subheading}>Manage reservation</h3><div style={actionRow}>{reservationActions(item).map(([status, label, tone]) => <ActionButton key={status} tone={tone} disabled={!!actionKey} onClick={() => updateStatus('reservations', item.id, status, 'Reservation #' + item.reservation_number + ' ' + status)}>{actionKey === 'reservations:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>
+              </div>
+            </details>) : <p style={muted}>No reservations have been recorded yet.</p>}
           </Panel>
         </div>
         <Panel style={{ marginTop: 18 }}><h2 style={sectionTitle}>Order workflow</h2><p style={muted}>New → Accepted → Preparing → Ready → Out for delivery → Completed. Reservations can be confirmed, declined, completed or cancelled. Changes are saved to Supabase and protected by the restaurant's membership policies. Delivery fees, availability and payment still require manual confirmation; no online payment is collected.</p><p style={{ fontSize: 11, color: '#8a8378' }}>Workspace: {workspace.restaurant.name}</p></Panel>
@@ -222,3 +250,13 @@ const recordCard = { borderTop: '1px solid #eee9e0', padding: '15px 0' };
 const recordTop = { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, fontSize: 12 };
 const actionRow = { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 13 };
 const statusText = { display: 'block', marginTop: 6, color: '#8b7042', textTransform: 'capitalize' };
+
+const summaryStyle = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, cursor: 'pointer', listStylePosition: 'inside', padding: '8px 0', fontSize: 13 };
+const summaryHint = { color: '#8b7042', fontSize: 11, whiteSpace: 'nowrap' };
+const detailsBody = { padding: '12px 0 8px' };
+const detailGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', columnGap: 20 };
+const tableWrap = { overflowX: 'auto', width: '100%' };
+const itemsTable = { width: '100%', borderCollapse: 'collapse', fontSize: 12, textAlign: 'left' };
+const subheading = { font: '17px Georgia,serif', fontWeight: 400, margin: '22px 0 8px', color: '#6e542d' };
+const linkButton = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 42, padding: '0 14px', borderRadius: 5, background: '#176b43', color: '#fff', textDecoration: 'none', fontSize: 12, fontWeight: 600 };
+const plainLinkButton = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 42, padding: '0 14px', borderRadius: 5, border: '1px solid #d8d0c3', background: '#fff', color: '#30291f', textDecoration: 'none', fontSize: 12, fontWeight: 600 };
