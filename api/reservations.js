@@ -33,7 +33,7 @@ export default async function handler(req, res) {
     const email = clean(body.email).slice(0, 160) || null;
     const date = clean(body.date);
     const time = TIMES[clean(body.time)];
-    const guests = Number(body.guests);
+    const guests = clean(body.guests) === '13+' ? 13 : Number(body.guests);
     const occasion = clean(body.occasion).slice(0, 100) || null;
     const requests = clean(body.requests).slice(0, 1000) || null;
 
