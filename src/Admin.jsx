@@ -52,10 +52,10 @@ export default function Admin() {
         .from('restaurant_members').select('restaurant_id, role')
         .eq('restaurant_id', RESTAURANT_ID).eq('user_id', user.id).maybeSingle();
       if (memberError) throw memberError;
-      if (!membership || !['owner', 'admin'].includes(membership.role)) {
+      if (!membership || !['owner', 'admin', 'co_admin', 'member', 'staff', 'delivery'].includes(membership.role)) {
         await supabase.auth.signOut();
         setSession(null);
-        throw new Error('This account does not have owner or administrator access to Maison Royale.');
+        throw new Error('This account does not have staff access to Maison Royale.');
       }
 
       const { data: restaurant, error: restaurantError } = await supabase
@@ -154,14 +154,44 @@ export default function Admin() {
     }
   }
 
+  async function updateOrderStage(order, action, label) {
+    const key = 'orders:' + order.id;
+    setActionKey(key);
+    setMessage('');
+    try {
+      const { data: { session: currentSession } } = await supabase.auth.getSession();
+      if (!currentSession?.access_token) throw new Error('Your staff session has expired. Please sign in again.');
+      const response = await fetch('/api/staff-orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + currentSession.access_token
+        },
+        body: JSON.stringify({ orderId: order.id, action })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to update this order.');
+      setMessage(result.message || label + ' successfully.');
+      await loadWorkspace(workspace.user);
+    } catch (error) {
+      setMessage(error?.message || 'Unable to update this order.');
+    } finally {
+      setActionKey('');
+    }
+  }
+
   const money = value => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format((value || 0) / 100);
   const date = value => value ? new Date(value).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not set';
   const orderActions = item => {
-    if (item.status === 'new') return [['accepted', 'Accept order'], ['cancelled', 'Cancel', 'danger']];
-    if (item.status === 'accepted') return [['preparing', 'Start preparing'], ['cancelled', 'Cancel', 'danger']];
-    if (item.status === 'preparing') return [['ready', 'Mark ready']];
-    if (item.status === 'ready') return [['out_for_delivery', 'Send for delivery'], ['completed', 'Complete']];
-    if (item.status === 'out_for_delivery') return [['completed', 'Complete order']];
+    if (['owner', 'admin', 'co_admin'].includes(workspace?.role)) {
+      if (item.status === 'new') return [['accept', 'Accept order'], ['cancel', 'Cancel', 'danger']];
+      if (item.status === 'accepted') return [['prepare', 'Start preparing'], ['cancel', 'Cancel', 'danger']];
+      if (item.status === 'preparing') return [['ready', 'Mark ready']];
+    }
+    if (['owner', 'admin', 'co_admin', 'member', 'staff', 'delivery'].includes(workspace?.role)) {
+      if (item.status === 'ready') return [['dispatch', 'Send for delivery']];
+      if (item.status === 'out_for_delivery') return [['delivered', 'Mark delivered']];
+    }
     return [];
   };
   const reservationActions = item => {
@@ -215,7 +245,7 @@ export default function Admin() {
                 <div style={detailGrid}><Detail label="Subtotal">{money(item.subtotal_minor)}</Detail><Detail label="Delivery fee">{money(item.delivery_fee_minor)}</Detail><Detail label="Total recorded">{money(item.total_minor)}</Detail><Detail label="Payment preference">{item.payment_method}</Detail><Detail label="Payment status">{item.payment_status}</Detail><Detail label="Order status">{item.status}</Detail></div>
                 <h3 style={subheading}>Customer instructions / requested date and time</h3><Detail label="Message">{item.special_instructions}</Detail>
                 <h3 style={subheading}>Respond to customer</h3><ContactActions phone={item.customer_phone} email={item.customer_email} message={'Hello ' + item.customer_name + ', regarding your Maison Royale order #' + item.order_number + '. Current status: ' + item.status + '. We will confirm availability, delivery fee and payment arrangements. Please reply if you have questions.'}/>
-                <h3 style={subheading}>Manage order</h3><div style={actionRow}>{orderActions(item).map(([status, label, tone]) => <ActionButton key={status} tone={tone} disabled={!!actionKey} onClick={() => updateStatus('orders', item.id, status, 'Order #' + item.order_number + ' updated to ' + status)}>{actionKey === 'orders:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>
+                <h3 style={subheading}>Manage order</h3><div style={actionRow}>{orderActions(item).map(([action, label, tone]) => <ActionButton key={action} tone={tone} disabled={!!actionKey} onClick={() => updateOrderStage(item, action, label)}>{actionKey === 'orders:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>{item.delivered_at && <Detail label="Marked delivered">{date(item.delivered_at)}{item.delivered_by_user_id ? ' · Staff delivery confirmed' : ''}</Detail>}{item.status === 'delivered' && <p style={muted}>Waiting for the customer to accept the order or report an issue from their secure tracking page.</p>}{['accepted_by_customer', 'rejected_by_customer'].includes(item.status) && <Detail label="Customer response">{item.status.replaceAll('_', ' ')}{item.customer_rejection_reasons?.length ? ' · ' + item.customer_rejection_reasons.join(', ') : ''}{item.customer_rejection_note ? ' · ' + item.customer_rejection_note : ''}</Detail>}
               </div>
             </details>) : <p style={muted}>No orders have been recorded yet.</p>}
           </Panel>
