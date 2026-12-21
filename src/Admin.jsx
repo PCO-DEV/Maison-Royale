@@ -49,8 +49,8 @@ export default function Admin() {
       if (restaurantError) throw restaurantError;
 
       const [orders, reservations, orderCount, reservationCount, menuCount] = await Promise.all([
-        supabase.from('orders').select('id, order_number, customer_name, customer_phone, status, total_minor, created_at').eq('restaurant_id', RESTAURANT_ID).order('created_at', { ascending: false }).limit(20),
-        supabase.from('reservations').select('id, reservation_number, customer_name, customer_phone, customer_email, reservation_at, guest_count, occasion, special_requests, status').eq('restaurant_id', RESTAURANT_ID).order('reservation_at', { ascending: true }).limit(20),
+        supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).order('created_at', { ascending: false }).limit(20),
+        supabase.from('reservations').select('*').eq('restaurant_id', RESTAURANT_ID).order('reservation_at', { ascending: true }).limit(20),
         supabase.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
         supabase.from('reservations').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
         supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID)
@@ -58,8 +58,15 @@ export default function Admin() {
       const firstError = [orders, reservations, orderCount, reservationCount, menuCount].find(x => x.error);
       if (firstError) throw firstError.error;
       setWorkspace({ restaurant, role: membership.role, user });
+      const orderRows = orders.data || [];
+      let itemRows = [];
+      if (orderRows.length) {
+        const { data: rows, error: itemError } = await supabase.from('order_items').select('id, order_id, item_name_snapshot, unit_price_minor, quantity, line_total_minor').in('order_id', orderRows.map(order => order.id));
+        if (itemError) throw itemError;
+        itemRows = rows || [];
+      }
       setData({
-        orders: orders.data || [],
+        orders: orderRows.map(order => ({ ...order, items: itemRows.filter(row => row.order_id === order.id) })),
         reservations: reservations.data || [],
         counts: { orders: orderCount.count || 0, reservations: reservationCount.count || 0, menu: menuCount.count || 0 }
       });
