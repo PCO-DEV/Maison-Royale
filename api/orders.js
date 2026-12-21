@@ -1,5 +1,5 @@
+import { createHash, randomBytes } from "node:crypto";
 import { getAdminDatabase, readBody, clean, reply } from "../server/supabase.js";
-import { MENU } from "../server/catalog.js";
 
 const RESTAURANT_ID = "6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705";
 
@@ -45,32 +45,51 @@ export default async function handler(req, res) {
       return reply(res, 400, { error: "Choose between 1 and 20 menu items." });
     }
 
+    const db = getAdminDatabase();
+    const { data: restaurant, error: restaurantError } = await db
+      .from("restaurants").select("id, delivery_enabled").eq("id", RESTAURANT_ID).single();
+    if (restaurantError || !restaurant?.delivery_enabled) {
+      return reply(res, 503, { error: "Home delivery is temporarily unavailable. Please contact the restaurant." });
+    }
+
+    // Prices and availability are always read from the live database, never from browser input.
+    const requestedIds = items.map(item => clean(item?.id, 80)).filter(Boolean);
+    const requestedNames = items.map(item => clean(item?.name, 120)).filter(Boolean);
+    if (requestedIds.length + requestedNames.length === 0) {
+      return reply(res, 400, { error: "Choose valid menu items before submitting your order." });
+    }
+
+    const { data: menuRows, error: menuError } = await db
+      .from("menu_items")
+      .select("id, name, price_minor, is_available")
+      .eq("restaurant_id", RESTAURANT_ID)
+      .eq("is_available", true);
+    if (menuError) throw menuError;
+
     const normalized = [];
     for (const item of items) {
+      const itemId = clean(item?.id, 80);
       const itemName = clean(item?.name, 120);
+      const menuItem = menuRows.find(row =>
+        (itemId && row.id === itemId) || (!itemId && itemName && row.name === itemName)
+      );
       const quantity = Number(item?.quantity);
-      const priceNaira = MENU[itemName];
-      if (!priceNaira || !Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
-        return reply(res, 400, { error: "One or more selected meals or quantities are invalid. Please review your order." });
+      if (!menuItem || !Number.isSafeInteger(menuItem.price_minor) || menuItem.price_minor < 0 ||
+          !Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+        return reply(res, 400, { error: "One or more selected meals or quantities are invalid or unavailable. Please review your order." });
       }
       normalized.push({
-        item_name_snapshot: itemName,
-        unit_price_minor: priceNaira * 100,
+        menu_item_id: menuItem.id,
+        item_name_snapshot: menuItem.name,
+        unit_price_minor: menuItem.price_minor,
         quantity,
-        line_total_minor: priceNaira * 100 * quantity
+        line_total_minor: menuItem.price_minor * quantity
       });
     }
 
     const subtotal = normalized.reduce((sum, item) => sum + item.line_total_minor, 0);
     if (!Number.isSafeInteger(subtotal) || subtotal > 1000000000) {
       return reply(res, 400, { error: "The order total is outside the allowed range." });
-    }
-
-    const db = getAdminDatabase();
-    const { data: restaurant, error: restaurantError } = await db
-      .from("restaurants").select("id, delivery_enabled").eq("id", RESTAURANT_ID).single();
-    if (restaurantError || !restaurant?.delivery_enabled) {
-      return reply(res, 503, { error: "Home delivery is temporarily unavailable. Please contact the restaurant." });
     }
 
     const notes = [
@@ -80,6 +99,10 @@ export default async function handler(req, res) {
       "Landmark: " + (landmark || "Not provided"),
       "Customer instructions: " + (instructions || "None")
     ].join("\n");
+
+    // The raw token is returned once to the customer; only its SHA-256 hash is stored.
+    const trackingToken = randomBytes(32).toString("hex");
+    const trackingTokenHash = createHash("sha256").update(trackingToken).digest("hex");
 
     const { data: order, error: orderError } = await db.from("orders").insert({
       restaurant_id: RESTAURANT_ID,
@@ -94,6 +117,7 @@ export default async function handler(req, res) {
       subtotal_minor: subtotal,
       delivery_fee_minor: 0,
       total_minor: subtotal,
+      tracking_token_hash: trackingTokenHash,
       status: "new",
       payment_status: "unpaid"
     }).select("id, order_number, total_minor").single();
@@ -116,7 +140,8 @@ export default async function handler(req, res) {
       ok: true,
       orderNumber: order.order_number,
       totalMinor: order.total_minor,
-      message: "Your order request has been saved. The restaurant will confirm availability, delivery fee and payment arrangements."
+      trackingUrl: "/track-order?token=" + trackingToken,
+      message: "Your order has been sent to Maison Royale. The restaurant will review it and confirm availability, delivery fee and payment arrangements."
     });
   } catch (error) {
     console.error("Maison Royale order endpoint error:", error);
