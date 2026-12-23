@@ -68,12 +68,15 @@ export default async function handler(req, res) {
     }
 
     const { data: order, error: orderError } = await db.from("orders")
-      .select("id, status, order_number")
+      .select("id, status, order_number, assigned_delivery_user_id")
       .eq("id", orderId)
       .eq("restaurant_id", RESTAURANT_ID)
       .maybeSingle();
     if (orderError) throw orderError;
     if (!order) return reply(res, 404, { error: "Order not found." });
+    if (membership.role === "delivery" && order.assigned_delivery_user_id !== user.id) {
+      return reply(res, 403, { error: "This order is not assigned to your delivery account." });
+    }
     if (!transition.from.includes(order.status)) {
       return reply(res, 409, { error: "This order cannot be moved to that stage from its current status. Refresh the dashboard." });
     }
