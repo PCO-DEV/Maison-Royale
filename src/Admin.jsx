@@ -42,6 +42,9 @@ export default function Admin() {
   const [message, setMessage] = useState('');
   const [workspace, setWorkspace] = useState(null);
   const [actionKey, setActionKey] = useState('');
+  const [deliveryStaff, setDeliveryStaff] = useState([]);
+  const [staffForm, setStaffForm] = useState({ name: '', email: '', password: '' });
+  const [staffBusy, setStaffBusy] = useState(false);
   const [data, setData] = useState({ orders: [], reservations: [], counts: { orders: 0, reservations: 0, menu: 0 } });
 
   async function loadWorkspace(user) {
@@ -62,12 +65,15 @@ export default function Admin() {
         .from('restaurants').select('id, name, slug').eq('id', RESTAURANT_ID).single();
       if (restaurantError) throw restaurantError;
 
+      const isDelivery = membership.role === 'delivery';
       const [orders, reservations, orderCount, reservationCount, menuCount] = await Promise.all([
-        supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).order('created_at', { ascending: false }).limit(20),
-        supabase.from('reservations').select('*').eq('restaurant_id', RESTAURANT_ID).order('reservation_at', { ascending: true }).limit(20),
-        supabase.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
-        supabase.from('reservations').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
-        supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID)
+        isDelivery
+          ? supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).eq('assigned_delivery_user_id', user.id).in('status', ['ready', 'out_for_delivery']).order('created_at', { ascending: false }).limit(30)
+          : supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).order('created_at', { ascending: false }).limit(20),
+        isDelivery ? Promise.resolve({ data: [], error: null }) : supabase.from('reservations').select('*').eq('restaurant_id', RESTAURANT_ID).order('reservation_at', { ascending: true }).limit(20),
+        isDelivery ? Promise.resolve({ count: 0, error: null }) : supabase.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
+        isDelivery ? Promise.resolve({ count: 0, error: null }) : supabase.from('reservations').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
+        isDelivery ? Promise.resolve({ count: 0, error: null }) : supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID)
       ]);
       const firstError = [orders, reservations, orderCount, reservationCount, menuCount].find(x => x.error);
       if (firstError) throw firstError.error;
@@ -109,6 +115,58 @@ export default function Admin() {
     });
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, [supabase]);
+
+  async function loadDeliveryStaff() {
+    const { data: { session: currentSession } } = await supabase.auth.getSession();
+    if (!currentSession?.access_token) return;
+    const response = await fetch('/api/staff-management', {
+      headers: { Authorization: 'Bearer ' + currentSession.access_token }
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Unable to load delivery accounts.');
+    setDeliveryStaff(result.staff || []);
+  }
+
+  async function createDeliveryAccount(event) {
+    event.preventDefault();
+    setStaffBusy(true);
+    setMessage('');
+    try {
+      const { data: { session: currentSession } } = await supabase.auth.getSession();
+      const response = await fetch('/api/staff-management', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + currentSession.access_token },
+        body: JSON.stringify({ action: 'create_delivery', ...staffForm })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to create the delivery account.');
+      setMessage(result.message);
+      setStaffForm({ name: '', email: '', password: '' });
+      await loadDeliveryStaff();
+    } catch (error) {
+      setMessage(error?.message || 'Unable to create the delivery account.');
+    } finally { setStaffBusy(false); }
+  }
+
+  async function assignDelivery(orderId, deliveryUserId) {
+    if (!deliveryUserId) return;
+    setStaffBusy(true);
+    setMessage('');
+    try {
+      const { data: { session: currentSession } } = await supabase.auth.getSession();
+      const response = await fetch('/api/staff-management', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + currentSession.access_token },
+        body: JSON.stringify({ action: 'assign_delivery', orderId, deliveryUserId })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to assign delivery.');
+      setMessage(result.message);
+      await loadWorkspace(workspace.user);
+    } catch (error) {
+      setMessage(error?.message || 'Unable to assign delivery.');
+    } finally { setStaffBusy(false); }
+  }
 
   async function signIn(event) {
     event.preventDefault();
@@ -223,14 +281,16 @@ export default function Admin() {
         <p style={{ color: '#927747', letterSpacing: 2, fontSize: 11 }}>MAISON ROYALE · OVERVIEW</p>
         <h1 style={{ font: 'clamp(30px,5vw,44px) Georgia,serif', fontWeight: 400, margin: '8px 0' }}>Good day.</h1>
         <p style={{ color: '#716d65', marginTop: 0 }}>Signed in as {workspace.user.email} · {workspace.role}</p>
+        {workspace.role === 'delivery' && <p style={muted}>Delivery workspace · Only orders assigned to your account appear here.</p>}
+        {['owner', 'admin', 'co_admin'].includes(workspace.role) && <button type="button" onClick={() => loadDeliveryStaff().catch(error => setMessage(error.message))} style={{ display: 'none' }}>Load delivery staff</button>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <ActionButton onClick={() => loadWorkspace(workspace.user)} disabled={busy}>Refresh dashboard</ActionButton>
           <span style={{ alignSelf: 'center', color: '#81796d', fontSize: 12 }}>Tap an action below to update a record.</span>
         </div>
         {message && <p role="status" style={notice}>{message}</p>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, margin: '26px 0' }}>
+        {workspace.role !== 'delivery' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, margin: '26px 0' }}>
           {[['Orders', data.counts.orders], ['Reservations', data.counts.reservations], ['Menu items', data.counts.menu]].map(([label, value]) => <Panel key={label}><p style={{ color: '#827969', fontSize: 12, margin: 0 }}>{label}</p><strong style={{ display: 'block', font: '36px Georgia,serif', marginTop: 8 }}>{value}</strong></Panel>)}
-        </div>
+        </div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 18 }}>
           <Panel>
             <h2 style={sectionTitle}>Recent orders</h2>
@@ -245,11 +305,21 @@ export default function Admin() {
                 <div style={detailGrid}><Detail label="Subtotal">{money(item.subtotal_minor)}</Detail><Detail label="Delivery fee">{money(item.delivery_fee_minor)}</Detail><Detail label="Total recorded">{money(item.total_minor)}</Detail><Detail label="Payment preference">{item.payment_method}</Detail><Detail label="Payment status">{item.payment_status}</Detail><Detail label="Order status">{item.status}</Detail></div>
                 <h3 style={subheading}>Customer instructions / requested date and time</h3><Detail label="Message">{item.special_instructions}</Detail>
                 <h3 style={subheading}>Respond to customer</h3><ContactActions phone={item.customer_phone} email={item.customer_email} message={'Hello ' + item.customer_name + ', regarding your Maison Royale order #' + item.order_number + '. Current status: ' + item.status + '. We will confirm availability, delivery fee and payment arrangements. Please reply if you have questions.'}/>
-                <h3 style={subheading}>Manage order</h3><div style={actionRow}>{orderActions(item).map(([action, label, tone]) => <ActionButton key={action} tone={tone} disabled={!!actionKey} onClick={() => updateOrderStage(item, action, label)}>{actionKey === 'orders:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>{item.delivered_at && <Detail label="Marked delivered">{date(item.delivered_at)}{item.delivered_by_user_id ? ' · Staff delivery confirmed' : ''}</Detail>}{item.status === 'delivered' && <p style={muted}>Waiting for the customer to accept the order or report an issue from their secure tracking page.</p>}{['accepted_by_customer', 'rejected_by_customer'].includes(item.status) && <Detail label="Customer response">{item.status.replaceAll('_', ' ')}{item.customer_rejection_reasons?.length ? ' · ' + item.customer_rejection_reasons.join(', ') : ''}{item.customer_rejection_note ? ' · ' + item.customer_rejection_note : ''}</Detail>}
+                {workspace.role !== 'delivery' && <h3 style={subheading}>Manage order</h3>}
+                {workspace.role !== 'delivery' && item.status === 'ready' && <div style={{ margin: '10px 0', display: 'grid', gap: 6, maxWidth: 360 }}>
+                  <label style={{ fontSize: 12 }}>Assign delivery person</label>
+                  <select value={item.assigned_delivery_user_id || ''} onChange={e => assignDelivery(item.id, e.target.value)} disabled={staffBusy || !deliveryStaff.length} style={field}>
+                    <option value="">Choose delivery account</option>
+                    {deliveryStaff.map(person => <option key={person.userId} value={person.userId}>{person.name || person.email}</option>)}
+                  </select>
+                  {!deliveryStaff.length && <small style={muted}>Create a delivery account above, then refresh the account list.</small>}
+                </div>}
+                {item.assigned_delivery_user_id && <Detail label="Delivery assignment">Assigned to a delivery account</Detail>}
+                <div style={actionRow}>{orderActions(item).map(([action, label, tone]) => <ActionButton key={action} tone={tone} disabled={!!actionKey} onClick={() => updateOrderStage(item, action, label)}>{actionKey === 'orders:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>{item.delivered_at && <Detail label="Marked delivered">{date(item.delivered_at)}{item.delivered_by_user_id ? ' · Staff delivery confirmed' : ''}</Detail>}{item.status === 'delivered' && <p style={muted}>Waiting for the customer to accept the order or report an issue from their secure tracking page.</p>}{['accepted_by_customer', 'rejected_by_customer'].includes(item.status) && <Detail label="Customer response">{item.status.replaceAll('_', ' ')}{item.customer_rejection_reasons?.length ? ' · ' + item.customer_rejection_reasons.join(', ') : ''}{item.customer_rejection_note ? ' · ' + item.customer_rejection_note : ''}</Detail>}
               </div>
             </details>) : <p style={muted}>No orders have been recorded yet.</p>}
           </Panel>
-          <Panel>
+          {workspace.role !== 'delivery' && <Panel>
             <h2 style={sectionTitle}>Reservations</h2>
             {data.reservations.length ? data.reservations.map(item => <details key={item.id} style={recordCard}>
               <summary style={summaryStyle}><span><b>Reservation #{item.reservation_number} · {item.customer_name}</b><small>{date(item.reservation_at)} · {item.guest_count} guests · {item.status}</small></span><span style={summaryHint}>Open full reservation ▼</span></summary>
@@ -261,8 +331,25 @@ export default function Admin() {
                 <h3 style={subheading}>Manage reservation</h3><div style={actionRow}>{reservationActions(item).map(([status, label, tone]) => <ActionButton key={status} tone={tone} disabled={!!actionKey} onClick={() => updateStatus('reservations', item.id, status, 'Reservation #' + item.reservation_number + ' ' + status)}>{actionKey === 'reservations:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>
               </div>
             </details>) : <p style={muted}>No reservations have been recorded yet.</p>}
-          </Panel>
+          </Panel>}
         </div>
+        {['owner', 'admin', 'co_admin'].includes(workspace.role) && <Panel style={{ marginTop: 18 }}>
+          <h2 style={sectionTitle}>Staff &amp; Delivery Accounts</h2>
+          <p style={muted}>Create a separate sign-in for each delivery person. They will use this same /admin login page, but will only see orders assigned to their account.</p>
+          <form onSubmit={createDeliveryAccount} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))', gap: 12, alignItems: 'end' }}>
+            <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Full name<input required value={staffForm.name} onChange={e => setStaffForm(v => ({ ...v, name: e.target.value }))} style={field}/></label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Email address<input required type="email" value={staffForm.email} onChange={e => setStaffForm(v => ({ ...v, email: e.target.value }))} style={field}/></label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Temporary password<input required type="password" minLength={12} autoComplete="new-password" value={staffForm.password} onChange={e => setStaffForm(v => ({ ...v, password: e.target.value }))} style={field}/></label>
+            <ActionButton disabled={staffBusy}>Create delivery login</ActionButton>
+          </form>
+          <p style={{ ...muted, fontSize: 11 }}>Use at least 12 characters. Share the password privately with the delivery person; do not post it in a group chat.</p>
+          <div style={{ marginTop: 14 }}>
+            <ActionButton tone="plain" disabled={staffBusy} onClick={() => loadDeliveryStaff().catch(error => setMessage(error.message))}>Refresh delivery accounts</ActionButton>
+            {deliveryStaff.map(person => <div key={person.userId} style={{ padding: '12px 0', borderTop: '1px solid #eee9e0', fontSize: 13 }}>
+              <b>{person.name || 'Delivery staff'}</b><div style={muted}>{person.email} · Delivery account</div>
+            </div>)}
+          </div>
+        </Panel>}
         <Panel style={{ marginTop: 18 }}><h2 style={sectionTitle}>Order workflow</h2><p style={muted}>New → Accepted → Preparing → Ready → Out for delivery → Completed. Reservations can be confirmed, declined, completed or cancelled. Changes are saved to Supabase and protected by the restaurant's membership policies. Delivery fees, availability and payment still require manual confirmation; no online payment is collected.</p><p style={{ fontSize: 11, color: '#8a8378' }}>Workspace: {workspace.restaurant.name}</p></Panel>
       </>}
       {!busy && session && !workspace && message && <Panel><p role="alert" style={alert}>{message}</p><button onClick={signOut} style={primaryButton}>Return to sign in</button></Panel>}
