@@ -86,6 +86,12 @@ export default function Admin() {
       ]);
       const firstError = [orders, reservations, orderCount, reservationCount, menuCount].find(x => x.error);
       if (firstError) throw firstError.error;
+      let overviewCounts = null;
+      if (isCoAdmin && canSeeOverview) {
+        const { data: counts, error: countsError } = await supabase.rpc('get_my_restaurant_overview_counts', { p_restaurant_id: RESTAURANT_ID });
+        if (countsError) throw countsError;
+        overviewCounts = counts || {};
+      }
       setWorkspace({ restaurant, role: membership.role, user, permissions });
       if (['owner', 'admin'].includes(membership.role) || (isCoAdmin && permissions.delivery_manage)) loadDeliveryStaff().catch(error => setMessage(error.message));
       const orderRows = orders.data || [];
