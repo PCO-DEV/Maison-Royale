@@ -56,6 +56,10 @@ export default async function handler(req, res) {
       return reply(res, 403, { error: "Your account is not authorised to manage Maison Royale deliveries." });
     }
 
+    if (membership.role === "co_admin" && !(await hasPermission(db, user.id, membership.role, "orders_manage"))) {
+      return reply(res, 403, { error: "You do not have permission to manage orders." });
+    }
+
     const body = readBody(req);
     const orderId = clean(body.orderId, 80);
     const action = clean(body.action, 40);
