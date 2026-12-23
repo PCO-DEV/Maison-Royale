@@ -256,7 +256,7 @@ export default function Admin() {
       if (item.status === 'accepted') return [['prepare', 'Start preparing'], ['cancel', 'Cancel', 'danger']];
       if (item.status === 'preparing') return [['ready', 'Mark ready']];
     }
-    if (['owner', 'admin', 'co_admin', 'member', 'staff', 'delivery'].includes(workspace?.role)) {
+    if (['owner', 'admin', 'member', 'staff', 'delivery'].includes(workspace?.role) || (workspace?.role === 'co_admin' && workspace.permissions?.orders_manage)) {
       if (item.status === 'ready') return [['dispatch', 'Send for delivery']];
       if (item.status === 'out_for_delivery') return [['delivered', 'Mark delivered']];
     }
