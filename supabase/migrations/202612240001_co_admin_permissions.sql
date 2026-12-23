@@ -130,6 +130,48 @@ GRANT EXECUTE ON FUNCTION public.get_my_restaurant_overview_counts(uuid) TO auth
 GRANT EXECUTE ON FUNCTION public.has_restaurant_permission(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_restaurant_permissions(uuid) TO authenticated;
 
+-- Order line items and delivery events must follow the parent order's visibility.
+DROP POLICY IF EXISTS "Co-admin permission order item visibility" ON public.order_items;
+CREATE POLICY "Co-admin permission order item visibility"
+  ON public.order_items AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.orders o
+      WHERE o.id = order_items.order_id
+        AND (
+          EXISTS (SELECT 1 FROM public.restaurant_members rm
+            WHERE rm.restaurant_id = o.restaurant_id AND rm.user_id = (SELECT auth.uid())
+            AND rm.role IN ('owner','admin','member','staff'))
+          OR public.has_restaurant_permission(o.restaurant_id, 'orders_view')
+          OR EXISTS (SELECT 1 FROM public.restaurant_members rm
+            WHERE rm.restaurant_id = o.restaurant_id AND rm.user_id = (SELECT auth.uid())
+            AND rm.role = 'delivery' AND o.assigned_delivery_user_id = (SELECT auth.uid()))
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS "Co-admin permission delivery event visibility" ON public.order_delivery_events;
+CREATE POLICY "Co-admin permission delivery event visibility"
+  ON public.order_delivery_events AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurant_members rm
+      WHERE rm.restaurant_id = order_delivery_events.restaurant_id
+        AND rm.user_id = (SELECT auth.uid())
+        AND rm.role IN ('owner','admin','member','staff')
+    )
+    OR public.has_restaurant_permission(order_delivery_events.restaurant_id, 'orders_view')
+    OR (
+      EXISTS (SELECT 1 FROM public.restaurant_members rm
+        WHERE rm.restaurant_id = order_delivery_events.restaurant_id
+          AND rm.user_id = (SELECT auth.uid()) AND rm.role = 'delivery')
+      AND EXISTS (SELECT 1 FROM public.orders o
+        WHERE o.id = order_delivery_events.order_id
+          AND o.restaurant_id = order_delivery_events.restaurant_id
+          AND o.assigned_delivery_user_id = (SELECT auth.uid()))
+    )
+  );
+
 -- Co-admin order visibility and update rights are controlled by explicit permissions.
 DROP POLICY IF EXISTS "Co-admin permission order visibility" ON public.orders;
 CREATE POLICY "Co-admin permission order visibility"
