@@ -77,6 +77,9 @@ export default async function handler(req, res) {
     if (membership.role === "delivery" && order.assigned_delivery_user_id !== user.id) {
       return reply(res, 403, { error: "This order is not assigned to your delivery account." });
     }
+    if (action === "dispatch" && !order.assigned_delivery_user_id) {
+      return reply(res, 409, { error: "Assign this order to a delivery account before sending it out." });
+    }
     if (!transition.from.includes(order.status)) {
       return reply(res, 409, { error: "This order cannot be moved to that stage from its current status. Refresh the dashboard." });
     }
