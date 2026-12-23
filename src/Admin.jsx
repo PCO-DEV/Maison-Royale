@@ -78,6 +78,7 @@ export default function Admin() {
       const firstError = [orders, reservations, orderCount, reservationCount, menuCount].find(x => x.error);
       if (firstError) throw firstError.error;
       setWorkspace({ restaurant, role: membership.role, user });
+      if (['owner', 'admin', 'co_admin'].includes(membership.role)) loadDeliveryStaff().catch(error => setMessage(error.message));
       const orderRows = orders.data || [];
       let itemRows = [];
       if (orderRows.length) {
@@ -298,15 +299,15 @@ export default function Admin() {
               <summary style={summaryStyle}><span><b>Order #{item.order_number} · {item.customer_name}</b><small>{date(item.created_at)} · {item.status.replaceAll('_', ' ')}</small></span><span style={summaryHint}>Open full order ▼</span></summary>
               <div style={detailsBody}>
                 <h3 style={subheading}>Customer details</h3>
-                <div style={detailGrid}><Detail label="Name">{item.customer_name}</Detail><Detail label="Phone">{item.customer_phone}</Detail><Detail label="Email">{item.customer_email}</Detail><Detail label="Order reference">#{item.order_number}</Detail></div>
+                <div style={detailGrid}><Detail label="Name">{item.customer_name}</Detail><Detail label="Phone">{item.customer_phone}</Detail>{workspace.role !== 'delivery' && <Detail label="Email">{item.customer_email}</Detail>}<Detail label="Order reference">#{item.order_number}</Detail></div>
                 <h3 style={subheading}>Delivery details</h3><div style={detailGrid}><Detail label="Address">{item.delivery_address}</Detail><Detail label="Area">{item.delivery_area}</Detail><Detail label="Landmark">{item.landmark}</Detail><Detail label="Requested delivery">{item.requested_delivery_at ? date(item.requested_delivery_at) : 'See notes below'}</Detail></div>
                 <h3 style={subheading}>Items ordered</h3>
                 {item.items?.length ? <div style={tableWrap}><table style={itemsTable}><thead><tr><th>Meal</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>{item.items.map(row => <tr key={row.id}><td>{row.item_name_snapshot}</td><td>{row.quantity}</td><td>{money(row.unit_price_minor)}</td><td>{money(row.line_total_minor)}</td></tr>)}</tbody></table></div> : <p style={muted}>No item breakdown found.</p>}
-                <div style={detailGrid}><Detail label="Subtotal">{money(item.subtotal_minor)}</Detail><Detail label="Delivery fee">{money(item.delivery_fee_minor)}</Detail><Detail label="Total recorded">{money(item.total_minor)}</Detail><Detail label="Payment preference">{item.payment_method}</Detail><Detail label="Payment status">{item.payment_status}</Detail><Detail label="Order status">{item.status}</Detail></div>
+                {workspace.role !== 'delivery' && <div style={detailGrid}><Detail label="Subtotal">{money(item.subtotal_minor)}</Detail><Detail label="Delivery fee">{money(item.delivery_fee_minor)}</Detail><Detail label="Total recorded">{money(item.total_minor)}</Detail><Detail label="Payment preference">{item.payment_method}</Detail><Detail label="Payment status">{item.payment_status}</Detail><Detail label="Order status">{item.status}</Detail></div>}
                 <h3 style={subheading}>Customer instructions / requested date and time</h3><Detail label="Message">{item.special_instructions}</Detail>
-                <h3 style={subheading}>Respond to customer</h3><ContactActions phone={item.customer_phone} email={item.customer_email} message={'Hello ' + item.customer_name + ', regarding your Maison Royale order #' + item.order_number + '. Current status: ' + item.status + '. We will confirm availability, delivery fee and payment arrangements. Please reply if you have questions.'}/>
+                <h3 style={subheading}>Respond to customer</h3><ContactActions phone={item.customer_phone} email={workspace.role === 'delivery' ? '' : item.customer_email} message={'Hello ' + item.customer_name + ', regarding your Maison Royale order #' + item.order_number + '. Current status: ' + item.status + '. We will confirm availability, delivery fee and payment arrangements. Please reply if you have questions.'}/>
                 {workspace.role !== 'delivery' && <h3 style={subheading}>Manage order</h3>}
-                {workspace.role !== 'delivery' && item.status === 'ready' && <div style={{ margin: '10px 0', display: 'grid', gap: 6, maxWidth: 360 }}>
+                {workspace.role !== 'delivery' && ['ready', 'out_for_delivery'].includes(item.status) && <div style={{ margin: '10px 0', display: 'grid', gap: 6, maxWidth: 360 }}>
                   <label style={{ fontSize: 12 }}>Assign delivery person</label>
                   <select value={item.assigned_delivery_user_id || ''} onChange={e => assignDelivery(item.id, e.target.value)} disabled={staffBusy || !deliveryStaff.length} style={field}>
                     <option value="">Choose delivery account</option>
