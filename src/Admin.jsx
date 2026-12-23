@@ -341,7 +341,7 @@ export default function Admin() {
             <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Full name<input required value={staffForm.name} onChange={e => setStaffForm(v => ({ ...v, name: e.target.value }))} style={field}/></label>
             <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Email address<input required type="email" value={staffForm.email} onChange={e => setStaffForm(v => ({ ...v, email: e.target.value }))} style={field}/></label>
             <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Initial password<input required type="password" minLength={12} autoComplete="new-password" value={staffForm.password} onChange={e => setStaffForm(v => ({ ...v, password: e.target.value }))} style={field}/></label>
-            <ActionButton disabled={staffBusy}>Create delivery login</ActionButton>
+            <button type="submit" disabled={staffBusy} style={primaryButton}>{staffBusy ? 'Creating account…' : 'Create delivery login'}</button>
           </form>
           <p style={{ ...muted, fontSize: 11 }}>Use at least 12 characters. Share the sign-in details privately with the delivery person.</p>
           <div style={{ marginTop: 14 }}>
