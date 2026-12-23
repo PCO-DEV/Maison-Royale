@@ -42,7 +42,68 @@ const nigerianDishImages=[
 "https://commons.wikimedia.org/wiki/Special:FilePath/White_Nigeria_rice_with_vegetable_stew.jpg?width=1000",
 "https://commons.wikimedia.org/wiki/Special:FilePath/Garden_salad.jpg?width=1000"
 ];
-function Menu(){return <Page eyebrow="THE MAISON ROYALE MENU" title={<>A world of flavour,<br/><em>served with distinction.</em></>} copy="Explore five signature selections, thirty international favourites and eleven Nigerian favourites and sides."><section className="section full-menu"><p className="menu-category-title">THE SIGNATURE COLLECTION</p><div className="dish-grid">{dishes.map((d,i)=><article className="dish" key={d.name}><div className="dish-image"><img src={d.image} alt={d.name}/><span>0{i+1}</span></div><div className="dish-meta"><span>{d.type}</span><b>{d.price}</b></div><h3>{d.name}</h3><p>{d.desc}</p></article>)}</div><div className="additional-menu"><p className="menu-category-title">MORE TO DISCOVER · 30 INTERNATIONAL DISHES</p><div className="additional-dish-grid">{additionalDishes.map(([name,category,price,desc],i)=><article className="additional-dish" key={name}><div className="additional-dish-image"><img src={additionalDishImages[i]} alt={name} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80";}}/></div><div className="additional-dish-top"><span>{category}</span><b>{price}</b></div><h3>{name}</h3><p>{desc}</p></article>)}</div><div className="additional-menu nigerian-menu"><p className="menu-category-title">NIGERIAN FAVOURITES & SIDES · 11 CLASSIC DISHES</p><div className="additional-dish-grid">{nigerianDishes.map(([name,category,price,desc],i)=><article className="additional-dish" key={name}><div className="additional-dish-image"><img src={nigerianDishImages[i]} alt={name} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.closest(".additional-dish-image")?.classList.add("image-unavailable");e.currentTarget.remove();}}/></div><div className="additional-dish-top"><span>{category}</span><b>{price}</b></div><h3>{name}</h3><p>{desc}</p></article>)}</div></div></div><p className="menu-note">Menu and prices are illustrative for this restaurant website concept, not a live restaurant menu.</p><p className="menu-note photo-credits">Nigerian food photography credits: <a href="https://commons.wikimedia.org/wiki/File:A_Nigeria_Jollof_Rice_with_chicken.jpg" target="_blank" rel="noreferrer">Jollof rice & chicken — Ei'eke</a> · <a href="https://commons.wikimedia.org/wiki/File:Nigerian_Fried_Rice.jpg" target="_blank" rel="noreferrer">Fried rice — Johnnybam</a> · <a href="https://commons.wikimedia.org/wiki/File:Chevon_pepper_soup.jpg" target="_blank" rel="noreferrer">Goat meat pepper soup — Bukky658</a> · <a href="https://commons.wikimedia.org/wiki/File:Chicken_pepper_soup.jpg" target="_blank" rel="noreferrer">Chicken pepper soup — NiferO</a> · <a href="https://commons.wikimedia.org/wiki/File:Ofada_Rice.jpg" target="_blank" rel="noreferrer">Ofada rice — Ijeoma</a> · <a href="https://commons.wikimedia.org/wiki/File:Plates_of_Egusi_Soup_with_vegetables_and_wrapped_Pounded_Yam.jpg" target="_blank" rel="noreferrer">Egusi & pounded yam — James Moore200</a> · <a href="https://commons.wikimedia.org/wiki/File:Eba_and_Efo_riro_(Vegetable_Soup)_with_Fish.jpg" target="_blank" rel="noreferrer">Efo riro & eba — Jide Charles (Jidus)</a> · <a href="https://commons.wikimedia.org/wiki/File:Asaro_Yam_porridge.jpg" target="_blank" rel="noreferrer">Yam porridge — Tunde Akangbe</a> · <a href="https://commons.wikimedia.org/wiki/File:Beans_porridge_and_fried_plantain.jpg" target="_blank" rel="noreferrer">Beans & plantain — Bukky658</a> · <a href="https://commons.wikimedia.org/wiki/File:White_Nigeria_rice_with_vegetable_stew.jpg" target="_blank" rel="noreferrer">White rice, stew & beef — Adimora chidinma</a> · <a href="https://commons.wikimedia.org/wiki/File:Garden_salad.jpg" target="_blank" rel="noreferrer">Garden salad — MaiDenzel</a>. Images are credited to their creators and used under their respective Wikimedia Commons licences, primarily CC BY-SA 4.0. <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">View licence</a>.</p><a className="button gold" href="/delivery">Order for Home Delivery <ArrowRight size={16}/></a></section></Page>}
+const MENU_IMAGE_FALLBACK = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1000&q=80';
+const signatureImages = {
+  'Beef Wellington':'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=1000&q=85',
+  'Lobster Thermidor':'https://images.unsplash.com/photo-1559737558-2f5a35f4523b?auto=format&fit=crop&w=1000&q=85',
+  'Black Truffle Risotto':'https://images.unsplash.com/photo-1476124369491-e7addf5db371?auto=format&fit=crop&w=1000&q=85',
+  'Duck à l’Orange':'https://images.unsplash.com/photo-1518492104633-130d0cc84637?auto=format&fit=crop&w=1000&q=85',
+  'Wagyu Ribeye Steak':'https://images.unsplash.com/photo-1600891964599-f61ba0e24092?auto=format&fit=crop&w=1000&q=85'
+};
+function formatMenuPrice(priceMinor){
+  return new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(priceMinor||0)/100);
+}
+function Menu(){
+  const [categories,setCategories]=useState([]);
+  const [items,setItems]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    let active=true;
+    (async()=>{
+      try{
+        const supabase=getSupabaseClient();
+        const [{data:categoryRows,error:categoryError},{data:itemRows,error:itemError}]=await Promise.all([
+          supabase.from('menu_categories').select('id,name,sort_order').eq('is_active',true).order('sort_order'),
+          supabase.from('menu_items').select('id,category_id,name,description,image_url,price_minor,sort_order').eq('is_available',true).order('sort_order').order('name')
+        ]);
+        if(categoryError) throw categoryError;
+        if(itemError) throw itemError;
+        if(active){setCategories(categoryRows||[]);setItems(itemRows||[]);}
+      }catch(err){if(active)setError(err?.message||'The menu could not be loaded. Please try again later.');}
+      finally{if(active)setLoading(false);}
+    })();
+    return ()=>{active=false;};
+  },[]);
+  return <Page eyebrow="THE MAISON ROYALE MENU" title={<>A world of flavour,<br/><em>served with distinction.</em></>} copy="Explore our menu of signature selections, international favourites and Nigerian classics.">
+    <section className="section full-menu">
+      {loading&&<p className="menu-note">Loading the Maison Royale menu…</p>}
+      {error&&<p className="menu-note" role="alert">We couldn't load the menu at the moment. {error}</p>}
+      {!loading&&!error&&items.length===0&&<p className="menu-note">Our menu is being updated. Please check back shortly.</p>}
+      {!loading&&!error&&categories.map(category=>{
+        const categoryItems=items.filter(item=>item.category_id===category.id);
+        if(!categoryItems.length)return null;
+        return <div className="additional-menu" key={category.id}>
+          <p className="menu-category-title">{category.name==='Signature Dishes'?'THE SIGNATURE COLLECTION':category.name}</p>
+          <div className={category.name==='Signature Dishes'?'dish-grid':'additional-dish-grid'}>
+            {categoryItems.map((item,index)=><article className={category.name==='Signature Dishes'?'dish':'additional-dish'} key={item.id}>
+              <div className={category.name==='Signature Dishes'?'dish-image':'additional-dish-image'}>
+                <img src={item.image_url||signatureImages[item.name]||MENU_IMAGE_FALLBACK} alt={item.name} loading="lazy"/>
+                {category.name==='Signature Dishes'&&<span>{String(index+1).padStart(2,'0')}</span>}
+              </div>
+              <div className={category.name==='Signature Dishes'?'dish-meta':'additional-dish-top'}>
+                <span>{category.name}</span><b>{formatMenuPrice(item.price_minor)}</b>
+              </div>
+              <h3>{item.name}</h3><p>{item.description||''}</p>
+            </article>)}
+          </div>
+        </div>;
+      })}
+      <p className="menu-note">Menu and prices are managed by Maison Royale and may be updated by the restaurant.</p>
+      <a className="button gold" href="/delivery">Order for Home Delivery <ArrowRight size={16}/></a>
+    </section>
+  </Page>;
+}
 function Story(){return <Page eyebrow="OUR STORY" title={<>Hospitality is an art.<br/><em>Every detail matters.</em></>} copy="A destination imagined for memorable dining, thoughtful cooking and gracious hospitality."><section className="section story-page-grid"><img src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=85" alt="Elegant restaurant dining room"/><div><p className="eyebrow dark">THE MAISON PHILOSOPHY</p><h2>Made for moments<br/><em>worth remembering.</em></h2><p>Exceptional dining is more than what arrives at the table. It is the welcome, the atmosphere, the care behind every plate and the people gathered around it.</p><p>Our concept brings together continental inspiration, carefully considered ingredients and warm service to create occasions that feel special without ever feeling hurried.</p></div></section></Page>}
 function Gallery(){const photos=[['An intimate dining setting','https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1000&q=85'],['The art of the table','https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=85'],['A taste of elegance','https://images.unsplash.com/photo-1600891964599-f61ba0e24092?auto=format&fit=crop&w=1000&q=85']];return <Page eyebrow="THE GALLERY" title={<>A feast for<br/><em>the senses.</em></>} copy="A glimpse into the atmosphere, craft and details of Maison Royale."><section className="section gallery-grid">{photos.map(([label,url])=><figure key={label}><img src={url} alt={label} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1000&q=85';}}/><figcaption>{label}</figcaption></figure>)}</section></Page>}
 function Reservations(){async function submitReservation(e){
@@ -65,31 +126,87 @@ function Reservations(){async function submitReservation(e){
     else window.location.href='https://wa.me/2349155043651?text='+encodeURIComponent(message);
   }catch(error){alert(error.message||'We could not save your request. Please try again.');}
 }return <Page eyebrow="RESERVATIONS" title={<>Your table<br/><em>awaits.</em></>} copy="Share your details and preferred dining arrangements. Choose how you would like to send your reservation request to our team."><section className="section reservation-page"><div><p className="eyebrow dark">PLAN YOUR VISIT</p><h2>Make room for<br/><em>something special.</em></h2><p>Complete the form with your contact details and preferred reservation information. Our team will check availability and respond to you.</p><div className="reservation-details"><h3>Reservation enquiries</h3><p><b>Phone</b><br/>09155043651</p><p><b>Email</b><br/>percorinex@gmail.com</p><p><b>Opening hours</b><br/>To be confirmed</p><p><b>Location</b><br/>To be confirmed</p></div></div><form className="reservation-form" onSubmit={submitReservation}><h3>Request a reservation</h3><p>Fields marked * are required.</p><div className="form-grid"><label className="wide">Full name *<input name="name" required autoComplete="name" placeholder="Your full name"/></label><label>Phone number *<input name="phone" type="tel" required autoComplete="tel" placeholder="e.g. 08012345678"/></label><label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com"/></label><label>Preferred date *<input name="date" type="date" required/></label><label>Preferred time *<select name="time" required defaultValue=""><option value="" disabled>Select a time</option><option>12:00 noon</option><option>1:00 pm</option><option>2:00 pm</option><option>3:00 pm</option><option>4:00 pm</option><option>5:00 pm</option><option>6:00 pm</option><option>7:00 pm</option><option>8:00 pm</option><option>9:00 pm</option></select></label><label>Number of guests *<select name="guests" required defaultValue=""><option value="" disabled>Select guests</option>{Array.from({length:50},(_,i)=><option key={i+1} value={i+1}>{i+1} {i===0?'guest':'guests'}</option>)}</select></label><label>Occasion (optional)<select name="occasion" defaultValue=""><option value="">Select an occasion</option><option>Casual dining</option><option>Birthday</option><option>Anniversary</option><option>Business meeting</option><option>Family gathering</option><option>Other celebration</option></select></label><label className="wide">Special requests (optional)<textarea name="requests" rows="3" placeholder="Dietary requirements, seating preference or other requests"/></label></div><p className="reservation-send-label">SEND YOUR REQUEST USING</p><div className="reservation-actions"><button className="button whatsapp-submit" type="submit" value="whatsapp">WhatsApp <MessageCircle size={16}/></button><button className="button gold" type="submit" value="sms">SMS <Phone size={16}/></button><button className="button outline" type="submit" value="email">Email <Mail size={16}/></button></div><small className="form-hint">This opens your chosen app with the reservation details pre-filled. Nothing is sent automatically. Your table is not confirmed until Maison Royale replies and confirms availability.</small></form></section></Page>}
-const deliveryMenuItems=[
-...dishes.map(d=>({name:d.name,category:"Signature Dishes",price:d.price})),
-...additionalDishes.map(([name,category,price])=>({name,category,price})),
-...nigerianDishes.map(([name,category,price])=>({name,category,price}))
-];
-const deliveryCategories=[...new Set(deliveryMenuItems.map(item=>item.category))];
 function Delivery(){
-const [orderLines,setOrderLines]=useState([{category:"",item:"",qty:1}]);
-function updateOrderLine(index,field,value){setOrderLines(current=>current.map((line,i)=>i===index?{...line,[field]:value,...(field==="category"?{item:""}:{})}:line));}
-function submitOrder(e){
-e.preventDefault();
-const form=new FormData(e.currentTarget);
-const v=k=>String(form.get(k)||'').trim();
-const items=orderLines.map(line=>({name:String(line.item||'').trim(),quantity:Number(line.qty)})).filter(item=>item.name);
-if(!items.length||items.length!==orderLines.length){alert('Please choose a dish for every meal row.');return;}
-const payload={name:v('name'),phone:v('phone'),email:v('email'),address:v('address'),area:v('area'),landmark:v('landmark'),date:v('date'),time:v('time'),payment:v('payment'),instructions:v('instructions'),items};
-fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-.then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to save your order request.');return result;})
-.then(result=>{
-alert('Your order has been sent to Maison Royale. Order reference: #'+result.orderNumber+'. The restaurant will review it and confirm availability, delivery fee and payment arrangements.');
-window.location.href=result.trackingUrl;
-})
-.catch(error=>alert(error.message||'We could not save your order request. Please try again or contact the restaurant on WhatsApp.'));
+  const [categories,setCategories]=useState([]);
+  const [menuItems,setMenuItems]=useState([]);
+  const [menuLoading,setMenuLoading]=useState(true);
+  const [menuError,setMenuError]=useState('');
+  const [orderLines,setOrderLines]=useState([{category:"",item:"",qty:1}]);
+  useEffect(()=>{
+    let active=true;
+    (async()=>{
+      try{
+        const supabase=getSupabaseClient();
+        const [{data:categoryRows,error:categoryError},{data:itemRows,error:itemError}]=await Promise.all([
+          supabase.from('menu_categories').select('id,name,sort_order').eq('is_active',true).order('sort_order'),
+          supabase.from('menu_items').select('id,category_id,name,price_minor').eq('is_available',true).order('name')
+        ]);
+        if(categoryError) throw categoryError;
+        if(itemError) throw itemError;
+        if(active){setCategories(categoryRows||[]);setMenuItems(itemRows||[]);}
+      }catch(err){if(active)setMenuError(err?.message||'Unable to load the menu.');}
+      finally{if(active)setMenuLoading(false);}
+    })();
+    return ()=>{active=false;};
+  },[]);
+  function updateOrderLine(index,field,value){
+    setOrderLines(current=>current.map((line,i)=>i===index?{...line,[field]:value,...(field==="category"?{item:""}:{})}:line));
+  }
+  function submitOrder(e){
+    e.preventDefault();
+    const form=new FormData(e.currentTarget);
+    const v=k=>String(form.get(k)||'').trim();
+    const items=orderLines.map(line=>({id:String(line.item||''),quantity:Number(line.qty)}));
+    if(items.some(item=>!item.id||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>50)){
+      alert('Please choose a valid dish and quantity for every meal row.');return;
+    }
+    const payload={name:v('name'),phone:v('phone'),email:v('email'),address:v('address'),area:v('area'),landmark:v('landmark'),date:v('date'),time:v('time'),payment:v('payment'),instructions:v('instructions'),items};
+    fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      .then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to save your order request.');return result;})
+      .then(result=>{
+        alert('Your order has been sent to Maison Royale. Order reference: #'+result.orderNumber+'. The restaurant will review it and confirm availability, delivery fee and payment arrangements.');
+        window.location.href=result.trackingUrl;
+      })
+      .catch(error=>alert(error.message||'We could not save your order request. Please try again or contact the restaurant on WhatsApp.'));
+  }
+  return <Page eyebrow="MAISON ROYALE · HOME DELIVERY" title={<>Fine dining,<br/><em>delivered to you.</em></>} copy="Tell us what you would like, where to deliver it and how to reach you. Our team will review your request and confirm the order details.">
+    <section className="section delivery-layout">
+      <div className="delivery-intro"><p className="eyebrow dark">AT YOUR DOORSTEP</p><h2>Make yourself<br/><em>comfortable.</em></h2><p>Complete the form with your contact details, delivery address and chosen dishes. Select a category, choose each meal and set its quantity.</p><div className="delivery-contact"><b>Need help with your order?</b><a href="https://wa.me/2349155043651">Chat with Maison Royale on WhatsApp</a><span>09155043651</span></div></div>
+      <form className="delivery-form" onSubmit={submitOrder}>
+        <h2>Place your order</h2><p className="delivery-form-intro">Fields marked * are required.</p>
+        {menuLoading&&<p className="menu-note">Loading available meals…</p>}
+        {menuError&&<p className="menu-note" role="alert">The menu could not be loaded: {menuError}</p>}
+        {!menuLoading&&!menuError&&menuItems.length===0&&<p className="menu-note">There are currently no available meals to order.</p>}
+        <div className="form-grid">
+          <label>Full name *<input name="name" required autoComplete="name" placeholder="Your full name"/></label>
+          <label>Phone number *<input name="phone" type="tel" required autoComplete="tel" placeholder="e.g. 08012345678"/></label>
+          <label className="wide">Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com"/></label>
+          <label className="wide">Delivery address *<textarea name="address" required rows="2" placeholder="House number, street and building"/></label>
+          <label>Area / City *<input name="area" required placeholder="e.g. Ikeja, Lagos"/></label>
+          <label>Nearby landmark<input name="landmark" placeholder="A nearby landmark"/></label>
+        </div>
+        <div className="order-builder">
+          <div className="order-builder-heading"><div><p className="order-kicker">YOUR SELECTION</p><h3>Choose your meals</h3></div><span>{orderLines.length} {orderLines.length===1?'item':'items'}</span></div>
+          {orderLines.map((line,index)=><div className="order-line" key={index}>
+            <div className="order-line-title"><b>Meal {index+1}</b>{orderLines.length>1&&<button type="button" className="remove-meal" onClick={()=>setOrderLines(current=>current.filter((_,i)=>i!==index))}>Remove</button>}</div>
+            <label>Food category *<select required value={line.category} disabled={menuLoading||!!menuError} onChange={e=>updateOrderLine(index,"category",e.target.value)}><option value="">Choose a category</option>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+            <label>Food selection *<select required value={line.item} disabled={!line.category||menuLoading||!!menuError} onChange={e=>updateOrderLine(index,"item",e.target.value)}><option value="">{line.category?"Choose a dish":"Choose a category first"}</option>{menuItems.filter(item=>item.category_id===line.category).map(item=><option key={item.id} value={item.id}>{item.name} — {formatMenuPrice(item.price_minor)}</option>)}</select></label>
+            <label className="quantity-label">Quantity *<input type="number" min="1" max="50" step="1" required value={line.qty} onChange={e=>updateOrderLine(index,"qty",e.target.value)}/></label>
+          </div>)}
+          <button className="add-meal" type="button" onClick={()=>setOrderLines(current=>[...current,{category:"",item:"",qty:1}])}>+ Add another meal</button>
+        </div>
+        <div className="form-grid">
+          <label>Preferred delivery date<input name="date" type="date"/></label>
+          <label>Preferred time<select name="time"><option value="">Flexible</option><option>12:00–14:00</option><option>14:00–16:00</option><option>16:00–18:00</option><option>18:00–20:00</option><option>20:00–22:00</option></select></label>
+          <label className="wide">Payment preference *<select name="payment" required><option value="">Choose a preference</option><option>Bank transfer (details after confirmation)</option><option>Pay on delivery (subject to confirmation)</option><option>Card / POS (subject to availability)</option></select></label>
+          <label className="wide">Special instructions<textarea name="instructions" rows="3" placeholder="Allergies, directions, gate instructions or other requests"/></label>
+        </div>
+        <button className="button gold submit" type="submit" disabled={menuLoading||!!menuError||menuItems.length===0}>Send order to Maison Royale <ArrowRight size={16}/></button>
+        <small className="form-hint">Your order and itemised subtotal are saved securely. The restaurant must confirm availability, delivery fee and final total; no payment is collected here.</small>
+      </form>
+    </section>
+  </Page>;
 }
-return <Page eyebrow="MAISON ROYALE · HOME DELIVERY" title={<>Fine dining,<br/><em>delivered to you.</em></>} copy="Tell us what you would like, where to deliver it and how to reach you. Our team will review your request and confirm the order details."><section className="section delivery-layout"><div className="delivery-intro"><p className="eyebrow dark">AT YOUR DOORSTEP</p><h2>Make yourself<br/><em>comfortable.</em></h2><p>Complete the form with your contact details, delivery address and chosen dishes. Select a category, choose each meal and set its quantity.</p><div className="delivery-contact"><b>Need help with your order?</b><a href="https://wa.me/2349155043651">Chat with Maison Royale on WhatsApp</a><span>09155043651</span></div></div><form className="delivery-form" onSubmit={submitOrder}><h2>Place your order</h2><p className="delivery-form-intro">Fields marked * are required.</p><div className="form-grid"><label>Full name *<input name="name" required autoComplete="name" placeholder="Your full name"/></label><label>Phone number *<input name="phone" type="tel" required autoComplete="tel" placeholder="e.g. 08012345678"/></label><label className="wide">Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com"/></label><label className="wide">Delivery address *<textarea name="address" required rows="2" placeholder="House number, street and building"/></label><label>Area / City *<input name="area" required placeholder="e.g. Ikeja, Lagos"/></label><label>Nearby landmark<input name="landmark" placeholder="A nearby landmark"/></label></div><div className="order-builder"><div className="order-builder-heading"><div><p className="order-kicker">YOUR SELECTION</p><h3>Choose your meals</h3></div><span>{orderLines.length} {orderLines.length===1?'item':'items'}</span></div>{orderLines.map((line,index)=><div className="order-line" key={index}><div className="order-line-title"><b>Meal {index+1}</b>{orderLines.length>1&&<button type="button" className="remove-meal" onClick={()=>setOrderLines(current=>current.filter((_,i)=>i!==index))}>Remove</button>}</div><label>Food category *<select required value={line.category} onChange={e=>updateOrderLine(index,"category",e.target.value)}><option value="">Choose a category</option>{deliveryCategories.map(category=><option key={category} value={category}>{category}</option>)}</select></label><label>Food selection *<select required value={line.item} disabled={!line.category} onChange={e=>updateOrderLine(index,"item",e.target.value)}><option value="">{line.category?"Choose a dish":"Choose a category first"}</option>{deliveryMenuItems.filter(item=>item.category===line.category).map(item=><option key={item.name} value={item.name}>{item.name} — {item.price}</option>)}</select></label><label className="quantity-label">Quantity *<input type="number" min="1" max="50" step="1" required value={line.qty} onChange={e=>updateOrderLine(index,"qty",e.target.value)} /></label></div>) }<button className="add-meal" type="button" onClick={()=>setOrderLines(current=>[...current,{category:"",item:"",qty:1}])}>+ Add another meal</button></div><div className="form-grid"><label>Preferred delivery date<input name="date" type="date"/></label><label>Preferred time<select name="time"><option value="">Flexible</option><option>12:00–14:00</option><option>14:00–16:00</option><option>16:00–18:00</option><option>18:00–20:00</option><option>20:00–22:00</option></select></label><label className="wide">Payment preference *<select name="payment" required><option value="">Choose a preference</option><option>Bank transfer (details after confirmation)</option><option>Pay on delivery (subject to confirmation)</option><option>Card / POS (subject to availability)</option></select></label><label className="wide">Special instructions<textarea name="instructions" rows="3" placeholder="Allergies, directions, gate instructions or other requests"/></label></div><button className="button gold submit" type="submit">Send order to Maison Royale <ArrowRight size={16}/></button><small className="form-hint">Your order and itemised subtotal are saved securely. WhatsApp opens with your reference. The restaurant must confirm availability, delivery fee and final total; no payment is collected here.</small></form></section></Page>}
 function Contact(){return <Page eyebrow="GET IN TOUCH" title={<>We would love<br/><em>to welcome you.</em></>} copy="For enquiries, celebrations and reservation requests, our team is just a message away."><section className="section contact-page"><a href="tel:09155043651"><Phone/><span><b>Call us</b><br/>09155043651</span></a><a href="mailto:percorinex@gmail.com"><Mail/><span><b>Email</b><br/>percorinex@gmail.com</span></a><a href="https://wa.me/2349155043651"><MessageCircle/><span><b>WhatsApp</b><br/>Start a conversation</span></a><a className="messenger-button" href="https://www.facebook.com/messages/t/100057232959863" target="_blank" rel="noopener noreferrer"><Facebook/><span><b>Message us on Facebook</b><br/>Open Messenger</span></a><div><MapPin/><span><b>Visit us</b><br/>Location to be confirmed</span></div></section></Page>}
 function Home(){return <><Header/><main><section className="hero" id="home"><div className="hero-shade"/><div className="hero-content"><p className="eyebrow"><span/>THE ART OF FINE DINING<span/></p><h1>Where every<br/><em>moment</em> is savoured.</h1><p className="hero-copy">A thoughtful celebration of exceptional flavours, warm hospitality and the pleasure of being together.</p><div className="hero-actions"><a className="button gold" href="/menu">Explore the Menu <ArrowRight size={16}/></a><a className="text-link" href="/story">Discover Maison Royale</a></div></div><div className="hero-note"><span>01 / 03</span><span className="note-line"/><span>AN INVITATION TO INDULGE</span></div></section><section className="intro section"><div className="intro-image"><img src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1100&q=85" alt="Elegant fine dining table setting"/></div><div className="intro-copy"><p className="eyebrow dark">A PLACE TO BELONG</p><h2>More than a meal.<br/><em>A lasting memory.</em></h2><p>At Maison Royale, dining is an art shaped by detail. From thoughtfully selected ingredients to gracious service, every element comes together to create an occasion worth remembering.</p><a className="under-link" href="/story">Discover our story <ArrowRight size={16}/></a></div></section><section className="menu-section section"><div className="section-heading"><div><p className="eyebrow">A TASTE OF ROYALE</p><h2>Our <em>signature</em> selections</h2></div><p>Seasonal inspiration. Distinctive flavours.<br/>Beautifully brought together.</p></div><div className="dish-grid">{dishes.map((d,i)=><article className="dish" key={d.name}><div className="dish-image"><img src={d.image} alt={d.name}/><span>0{i+1}</span></div><div className="dish-meta"><span>{d.type}</span><b>{d.price}</b></div><h3>{d.name}</h3><p>{d.desc}</p></article>)}</div><a className="button outline" href="/menu">View Full Menu <ArrowRight size={16}/></a></section><section className="experience"><div className="experience-content"><p className="eyebrow">THE MAISON DIFFERENCE</p><h2>Every detail.<br/><em>Considered.</em></h2><p>From the first welcome to the final course, we believe the finest experiences are made of thoughtful details, genuine warmth and a sense of occasion.</p></div></section><section className="reserve section"><div className="reserve-copy"><p className="eyebrow dark">YOUR TABLE AWAITS</p><h2>Make it a<br/><em>special occasion.</em></h2><p>For reservation enquiries, contact our team.</p><div className="contact-list"><a href="tel:09155043651"><Phone size={17}/>09155043651</a><a href="mailto:percorinex@gmail.com"><Mail size={17}/>percorinex@gmail.com</a><span><Clock size={17}/>Opening hours to be confirmed</span><span><MapPin size={17}/>Location to be confirmed</span></div><a className="button gold" href="/reservations">Reservations <ArrowRight size={16}/></a></div></section></main><Footer/></>}
 
