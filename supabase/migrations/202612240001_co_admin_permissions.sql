@@ -108,7 +108,7 @@ BEGIN
   WHERE restaurant_id = p_restaurant_id AND user_id = auth.uid()
   LIMIT 1;
 
-  IF v_role NOT IN ('owner', 'admin') THEN
+  IF v_role IS NULL OR v_role NOT IN ('owner', 'admin') THEN
     SELECT permissions INTO v_permissions
     FROM public.co_admin_permissions
     WHERE restaurant_id = p_restaurant_id AND user_id = auth.uid();
