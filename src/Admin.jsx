@@ -80,9 +80,9 @@ export default function Admin() {
           ? supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).eq('assigned_delivery_user_id', user.id).in('status', ['ready', 'out_for_delivery']).order('created_at', { ascending: false }).limit(30)
           : canSeeOrders ? supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).order('created_at', { ascending: false }).limit(20) : Promise.resolve({ data: [], error: null }),
         isDelivery || !canSeeReservations ? Promise.resolve({ data: [], error: null }) : supabase.from('reservations').select('*').eq('restaurant_id', RESTAURANT_ID).order('reservation_at', { ascending: true }).limit(20),
-        isDelivery || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
-        isDelivery || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('reservations').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
-        isDelivery || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID)
+        isDelivery || isCoAdmin || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
+        isDelivery || isCoAdmin || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('reservations').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
+        isDelivery || isCoAdmin || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID)
       ]);
       const firstError = [orders, reservations, orderCount, reservationCount, menuCount].find(x => x.error);
       if (firstError) throw firstError.error;
@@ -98,7 +98,7 @@ export default function Admin() {
       setData({
         orders: orderRows.map(order => ({ ...order, items: itemRows.filter(row => row.order_id === order.id) })),
         reservations: reservations.data || [],
-        counts: { orders: orderCount.count || 0, reservations: reservationCount.count || 0, menu: menuCount.count || 0 }
+        counts: { orders: overviewCounts?.orders ?? orderCount.count ?? 0, reservations: overviewCounts?.reservations ?? reservationCount.count ?? 0, menu: overviewCounts?.menu ?? menuCount.count ?? 0 }
       });
     } catch (error) {
       setWorkspace(null);
