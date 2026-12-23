@@ -89,6 +89,44 @@ $$;
 
 REVOKE ALL ON FUNCTION public.has_restaurant_permission(uuid, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_my_restaurant_permissions(uuid) FROM PUBLIC;
+CREATE OR REPLACE FUNCTION public.get_my_restaurant_overview_counts(p_restaurant_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+DECLARE
+  v_role text;
+  v_permissions jsonb;
+  v_orders bigint;
+  v_reservations bigint;
+  v_menu bigint;
+BEGIN
+  SELECT role INTO v_role
+  FROM public.restaurant_members
+  WHERE restaurant_id = p_restaurant_id AND user_id = auth.uid()
+  LIMIT 1;
+
+  IF v_role NOT IN ('owner', 'admin') THEN
+    SELECT permissions INTO v_permissions
+    FROM public.co_admin_permissions
+    WHERE restaurant_id = p_restaurant_id AND user_id = auth.uid();
+    IF v_role <> 'co_admin' OR NOT coalesce((v_permissions ->> 'overview')::boolean, false) THEN
+      RAISE EXCEPTION 'Not authorised to view dashboard overview';
+    END IF;
+  END IF;
+
+  SELECT count(*) INTO v_orders FROM public.orders WHERE restaurant_id = p_restaurant_id;
+  SELECT count(*) INTO v_reservations FROM public.reservations WHERE restaurant_id = p_restaurant_id;
+  SELECT count(*) INTO v_menu FROM public.menu_items WHERE restaurant_id = p_restaurant_id;
+
+  RETURN jsonb_build_object('orders', v_orders, 'reservations', v_reservations, 'menu', v_menu);
+END;
+$;
+REVOKE ALL ON FUNCTION public.get_my_restaurant_overview_counts(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_my_restaurant_overview_counts(uuid) TO authenticated;
+
 GRANT EXECUTE ON FUNCTION public.has_restaurant_permission(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_restaurant_permissions(uuid) TO authenticated;
 
