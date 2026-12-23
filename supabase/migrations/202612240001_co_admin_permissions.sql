@@ -95,7 +95,7 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $$
 DECLARE
   v_role text;
   v_permissions jsonb;
@@ -123,7 +123,7 @@ BEGIN
 
   RETURN jsonb_build_object('orders', v_orders, 'reservations', v_reservations, 'menu', v_menu);
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.get_my_restaurant_overview_counts(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_my_restaurant_overview_counts(uuid) TO authenticated;
 
