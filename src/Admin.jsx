@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getSupabaseClient } from './lib/supabase';
+import MenuManagement from './MenuManagement';
 
 const RESTAURANT_ID = '6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705';
 const shell = { minHeight: '100vh', background: '#f5f2ec', color: '#24221e', fontFamily: 'DM Sans, sans-serif' };
@@ -292,6 +293,7 @@ export default function Admin() {
         {workspace.role !== 'delivery' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, margin: '26px 0' }}>
           {[['Orders', data.counts.orders], ['Reservations', data.counts.reservations], ['Menu items', data.counts.menu]].map(([label, value]) => <Panel key={label}><p style={{ color: '#827969', fontSize: 12, margin: 0 }}>{label}</p><strong style={{ display: 'block', font: '36px Georgia,serif', marginTop: 8 }}>{value}</strong></Panel>)}
         </div>}
+        {['owner', 'admin', 'co_admin'].includes(workspace.role) && <MenuManagement />}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 18 }}>
           <Panel>
             <h2 style={sectionTitle}>Recent orders</h2>
