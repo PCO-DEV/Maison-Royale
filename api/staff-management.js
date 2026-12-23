@@ -34,7 +34,10 @@ async function requireAdmin(db, token) {
     .select("role").eq("restaurant_id", RESTAURANT_ID).eq("user_id", data.user.id).maybeSingle();
   if (memberError) throw memberError;
   if (!membership || !ADMIN_ROLES.has(membership.role)) {
-    return { error: "Only an owner, admin or co-admin can manage staff accounts.", status: 403 };
+    return { error: "Only an owner, admin or authorised co-admin can manage delivery staff.", status: 403 };
+  }
+  if (!(await hasPermission(db, data.user.id, membership.role, "delivery_manage"))) {
+    return { error: "You do not have permission to manage delivery staff.", status: 403 };
   }
   return { user: data.user, role: membership.role };
 }
