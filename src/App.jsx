@@ -98,7 +98,7 @@ function Menu(){
               <div className={category.name==='Signature Dishes'?'dish-meta':'additional-dish-top'}>
                 <span>{category.name}</span><b>{formatMenuPrice(item.price_minor)}</b>
               </div>
-              <h3>{item.name}</h3><p>{item.description||''}</p>
+              <h3>{item.name}</h3><p>{item.description||''}</p><a className="button gold menu-order-button" href={`/delivery?item=${encodeURIComponent(item.id)}`}>Order Now <ArrowRight size={14}/></a>
             </article>)}
           </div>
         </div>;
@@ -135,7 +135,7 @@ function Delivery(){
   const [menuItems,setMenuItems]=useState([]);
   const [menuLoading,setMenuLoading]=useState(true);
   const [menuError,setMenuError]=useState('');
-  const [orderLines,setOrderLines]=useState([{category:"",item:"",qty:1}]);
+  const [orderLines,setOrderLines]=useState(()=>[{category:"",item:new URLSearchParams(window.location.search).get('item')||"",qty:1}]);
   useEffect(()=>{
     let active=true;
     (async()=>{
@@ -147,7 +147,19 @@ function Delivery(){
         ]);
         if(categoryError) throw categoryError;
         if(itemError) throw itemError;
-        if(active){setCategories(categoryRows||[]);setMenuItems(itemRows||[]);}
+        if(active){
+          const availableCategories=categoryRows||[];
+          const availableItems=itemRows||[];
+          setCategories(availableCategories);
+          setMenuItems(availableItems);
+          const requestedItemId=new URLSearchParams(window.location.search).get('item');
+          if(requestedItemId){
+            const selectedItem=availableItems.find(item=>item.id===requestedItemId);
+            if(selectedItem){
+              setOrderLines(current=>current.map((line,index)=>index===0?{...line,category:selectedItem.category_id,item:selectedItem.id}:line));
+            }
+          }
+        }
       }catch(err){if(active)setMenuError(err?.message||'Unable to load the menu.');}
       finally{if(active)setMenuLoading(false);}
     })();
