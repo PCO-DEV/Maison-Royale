@@ -70,6 +70,10 @@ BEGIN
     RETURN '{"overview":true,"orders_view":true,"orders_manage":true,"reservations_view":true,"reservations_manage":true,"menu_manage":true,"delivery_manage":true}'::jsonb;
   END IF;
 
+  IF v_role IS NULL OR v_role <> 'co_admin' THEN
+    RETURN '{}'::jsonb;
+  END IF;
+
   SELECT permissions INTO v_permissions
   FROM public.co_admin_permissions
   WHERE restaurant_id = p_restaurant_id AND user_id = auth.uid();
