@@ -4,6 +4,15 @@ const RESTAURANT_ID = "6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705";
 const DELIVERY_ROLES = new Set(["owner", "admin", "co_admin", "member", "staff", "delivery"]);
 const ADMIN_ROLES = new Set(["owner", "admin", "co_admin"]);
 
+async function hasPermission(db, userId, role, permission) {
+  if (role === "owner" || role === "admin") return true;
+  if (role !== "co_admin") return false;
+  const { data, error } = await db.from("co_admin_permissions").select("permissions")
+    .eq("restaurant_id", RESTAURANT_ID).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data?.permissions?.[permission] === true;
+}
+
 function validOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return false;
