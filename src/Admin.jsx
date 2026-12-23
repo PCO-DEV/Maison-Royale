@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getSupabaseClient } from './lib/supabase';
 import MenuManagement from './MenuManagement';
+import CoAdminManagement from './CoAdminManagement';
 
 const RESTAURANT_ID = '6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705';
 const shell = { minHeight: '100vh', background: '#f5f2ec', color: '#24221e', fontFamily: 'DM Sans, sans-serif' };
@@ -66,20 +67,27 @@ export default function Admin() {
         .from('restaurants').select('id, name, slug').eq('id', RESTAURANT_ID).single();
       if (restaurantError) throw restaurantError;
 
+      const { data: permissionData, error: permissionError } = await supabase.rpc('get_my_restaurant_permissions', { p_restaurant_id: RESTAURANT_ID });
+      if (permissionError) throw permissionError;
+      const permissions = permissionData || {};
       const isDelivery = membership.role === 'delivery';
+      const isCoAdmin = membership.role === 'co_admin';
+      const canSeeOrders = !isCoAdmin || permissions.orders_view;
+      const canSeeReservations = !isCoAdmin || permissions.reservations_view;
+      const canSeeOverview = !isCoAdmin || permissions.overview;
       const [orders, reservations, orderCount, reservationCount, menuCount] = await Promise.all([
         isDelivery
           ? supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).eq('assigned_delivery_user_id', user.id).in('status', ['ready', 'out_for_delivery']).order('created_at', { ascending: false }).limit(30)
-          : supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).order('created_at', { ascending: false }).limit(20),
-        isDelivery ? Promise.resolve({ data: [], error: null }) : supabase.from('reservations').select('*').eq('restaurant_id', RESTAURANT_ID).order('reservation_at', { ascending: true }).limit(20),
-        isDelivery ? Promise.resolve({ count: 0, error: null }) : supabase.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
-        isDelivery ? Promise.resolve({ count: 0, error: null }) : supabase.from('reservations').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
-        isDelivery ? Promise.resolve({ count: 0, error: null }) : supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID)
+          : canSeeOrders ? supabase.from('orders').select('*').eq('restaurant_id', RESTAURANT_ID).order('created_at', { ascending: false }).limit(20) : Promise.resolve({ data: [], error: null }),
+        isDelivery || !canSeeReservations ? Promise.resolve({ data: [], error: null }) : supabase.from('reservations').select('*').eq('restaurant_id', RESTAURANT_ID).order('reservation_at', { ascending: true }).limit(20),
+        isDelivery || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
+        isDelivery || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('reservations').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID),
+        isDelivery || !canSeeOverview ? Promise.resolve({ count: 0, error: null }) : supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', RESTAURANT_ID)
       ]);
       const firstError = [orders, reservations, orderCount, reservationCount, menuCount].find(x => x.error);
       if (firstError) throw firstError.error;
-      setWorkspace({ restaurant, role: membership.role, user });
-      if (['owner', 'admin', 'co_admin'].includes(membership.role)) loadDeliveryStaff().catch(error => setMessage(error.message));
+      setWorkspace({ restaurant, role: membership.role, user, permissions });
+      if (['owner', 'admin'].includes(membership.role) || (isCoAdmin && permissions.delivery_manage)) loadDeliveryStaff().catch(error => setMessage(error.message));
       const orderRows = orders.data || [];
       let itemRows = [];
       if (orderRows.length) {
@@ -243,7 +251,7 @@ export default function Admin() {
   const money = value => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format((value || 0) / 100);
   const date = value => value ? new Date(value).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not set';
   const orderActions = item => {
-    if (['owner', 'admin', 'co_admin'].includes(workspace?.role)) {
+    if (['owner', 'admin'].includes(workspace?.role) || (workspace?.role === 'co_admin' && workspace.permissions?.orders_manage)) {
       if (item.status === 'new') return [['accept', 'Accept order'], ['cancel', 'Cancel', 'danger']];
       if (item.status === 'accepted') return [['prepare', 'Start preparing'], ['cancel', 'Cancel', 'danger']];
       if (item.status === 'preparing') return [['ready', 'Mark ready']];
@@ -290,10 +298,10 @@ export default function Admin() {
           <span style={{ alignSelf: 'center', color: '#81796d', fontSize: 12 }}>Tap an action below to update a record.</span>
         </div>
         {message && <p role="status" style={notice}>{message}</p>}
-        {workspace.role !== 'delivery' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, margin: '26px 0' }}>
+        {workspace.role !== 'delivery' && (workspace.role !== 'co_admin' || workspace.permissions.overview) && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, margin: '26px 0' }}>
           {[['Orders', data.counts.orders], ['Reservations', data.counts.reservations], ['Menu items', data.counts.menu]].map(([label, value]) => <Panel key={label}><p style={{ color: '#827969', fontSize: 12, margin: 0 }}>{label}</p><strong style={{ display: 'block', font: '36px Georgia,serif', marginTop: 8 }}>{value}</strong></Panel>)}
         </div>}
-        {['owner', 'admin', 'co_admin'].includes(workspace.role) && <MenuManagement />}
+        {(['owner', 'admin'].includes(workspace.role) || (workspace.role === 'co_admin' && workspace.permissions.menu_manage)) && <MenuManagement />}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 18 }}>
           <Panel>
             <h2 style={sectionTitle}>Recent orders</h2>
@@ -309,7 +317,7 @@ export default function Admin() {
                 <h3 style={subheading}>Customer instructions / requested date and time</h3><Detail label="Message">{item.special_instructions}</Detail>
                 <h3 style={subheading}>Respond to customer</h3><ContactActions phone={item.customer_phone} email={workspace.role === 'delivery' ? '' : item.customer_email} message={'Hello ' + item.customer_name + ', regarding your Maison Royale order #' + item.order_number + '. Current status: ' + item.status + '. We will confirm availability, delivery fee and payment arrangements. Please reply if you have questions.'}/>
                 {workspace.role !== 'delivery' && <h3 style={subheading}>Manage order</h3>}
-                {workspace.role !== 'delivery' && ['ready', 'out_for_delivery'].includes(item.status) && <div style={{ margin: '10px 0', display: 'grid', gap: 6, maxWidth: 360 }}>
+                {(['owner', 'admin'].includes(workspace.role) || (workspace.role === 'co_admin' && workspace.permissions.delivery_manage)) && ['ready', 'out_for_delivery'].includes(item.status) && <div style={{ margin: '10px 0', display: 'grid', gap: 6, maxWidth: 360 }}>
                   <label style={{ fontSize: 12 }}>Assign delivery person</label>
                   <select value={item.assigned_delivery_user_id || ''} onChange={e => assignDelivery(item.id, e.target.value)} disabled={staffBusy || !deliveryStaff.length} style={field}>
                     <option value="">Choose delivery account</option>
@@ -336,7 +344,7 @@ export default function Admin() {
             </details>) : <p style={muted}>No reservations have been recorded yet.</p>}
           </Panel>}
         </div>
-        {['owner', 'admin', 'co_admin'].includes(workspace.role) && <Panel style={{ marginTop: 18 }}>
+        {(['owner', 'admin'].includes(workspace.role) || (workspace.role === 'co_admin' && workspace.permissions.delivery_manage)) && <Panel style={{ marginTop: 18 }}>
           <h2 style={sectionTitle}>Staff &amp; Delivery Accounts</h2>
           <p style={muted}>Create a separate sign-in for each delivery person. They will use this same /admin login page, but will only see orders assigned to their account.</p>
           <form onSubmit={createDeliveryAccount} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))', gap: 12, alignItems: 'end' }}>
@@ -353,7 +361,7 @@ export default function Admin() {
             </div>)}
           </div>
         </Panel>}
-        <Panel style={{ marginTop: 18 }}><h2 style={sectionTitle}>Order workflow</h2><p style={muted}>New → Accepted → Preparing → Ready → Out for delivery → Completed. Reservations can be confirmed, declined, completed or cancelled. Changes are saved to Supabase and protected by the restaurant's membership policies. Delivery fees, availability and payment still require manual confirmation; no online payment is collected.</p><p style={{ fontSize: 11, color: '#8a8378' }}>Workspace: {workspace.restaurant.name}</p></Panel>
+        {['owner', 'admin'].includes(workspace.role) && <CoAdminManagement />}\n        <Panel style={{ marginTop: 18 }}><h2 style={sectionTitle}>Order workflow</h2><p style={muted}>New → Accepted → Preparing → Ready → Out for delivery → Completed. Reservations can be confirmed, declined, completed or cancelled. Changes are saved to Supabase and protected by the restaurant's membership policies. Delivery fees, availability and payment still require manual confirmation; no online payment is collected.</p><p style={{ fontSize: 11, color: '#8a8378' }}>Workspace: {workspace.restaurant.name}</p></Panel>
       </>}
       {!busy && session && !workspace && message && <Panel><p role="alert" style={alert}>{message}</p><button onClick={signOut} style={primaryButton}>Return to sign in</button></Panel>}
     </div>
