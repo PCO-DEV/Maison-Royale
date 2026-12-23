@@ -42,6 +42,10 @@ const nigerianDishImages=[
 "https://commons.wikimedia.org/wiki/Special:FilePath/White_Nigeria_rice_with_vegetable_stew.jpg?width=1000",
 "https://commons.wikimedia.org/wiki/Special:FilePath/Garden_salad.jpg?width=1000"
 ];
+const menuImageByName = Object.fromEntries([
+  ...additionalDishes.map(([name], index) => [name, additionalDishImages[index]]),
+  ...nigerianDishes.map(([name], index) => [name, nigerianDishImages[index]])
+].filter(([, image]) => Boolean(image)));
 const MENU_IMAGE_FALLBACK = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1000&q=80';
 const signatureImages = {
   'Beef Wellington':'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=1000&q=85',
@@ -88,7 +92,7 @@ function Menu(){
           <div className={category.name==='Signature Dishes'?'dish-grid':'additional-dish-grid'}>
             {categoryItems.map((item,index)=><article className={category.name==='Signature Dishes'?'dish':'additional-dish'} key={item.id}>
               <div className={category.name==='Signature Dishes'?'dish-image':'additional-dish-image'}>
-                <img src={item.image_url||signatureImages[item.name]||MENU_IMAGE_FALLBACK} alt={item.name} loading="lazy"/>
+                <img src={item.image_url||signatureImages[item.name]||menuImageByName[item.name]||MENU_IMAGE_FALLBACK} alt={item.name} loading="lazy"/>
                 {category.name==='Signature Dishes'&&<span>{String(index+1).padStart(2,'0')}</span>}
               </div>
               <div className={category.name==='Signature Dishes'?'dish-meta':'additional-dish-top'}>
