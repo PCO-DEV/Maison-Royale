@@ -79,4 +79,67 @@ CREATE POLICY "Restrict delivery reservation visibility"
     )
   );
 
+-- Delivery accounts must not update reservations through the browser/API.
+-- Owners, admins, co-admins, members and staff retain the existing workflow.
+DROP POLICY IF EXISTS "Restrict delivery reservation updates" ON public.reservations;
+CREATE POLICY "Restrict delivery reservation updates"
+  ON public.reservations
+  AS RESTRICTIVE
+  FOR UPDATE
+  TO authenticated
+  USING (
+    public.is_restaurant_admin(restaurant_id)
+    OR EXISTS (
+      SELECT 1
+      FROM public.restaurant_members rm
+      WHERE rm.restaurant_id = reservations.restaurant_id
+        AND rm.user_id = (SELECT auth.uid())
+        AND rm.role IN ('member', 'staff')
+    )
+  )
+  WITH CHECK (
+    public.is_restaurant_admin(restaurant_id)
+    OR EXISTS (
+      SELECT 1
+      FROM public.restaurant_members rm
+      WHERE rm.restaurant_id = reservations.restaurant_id
+        AND rm.user_id = (SELECT auth.uid())
+        AND rm.role IN ('member', 'staff')
+    )
+  );
+
+-- Keep delivery personnel from browsing event history for other customers' orders.
+DROP POLICY IF EXISTS "Restrict delivery event visibility" ON public.order_delivery_events;
+CREATE POLICY "Restrict delivery event visibility"
+  ON public.order_delivery_events
+  AS RESTRICTIVE
+  FOR SELECT
+  TO authenticated
+  USING (
+    public.is_restaurant_admin(restaurant_id)
+    OR EXISTS (
+      SELECT 1
+      FROM public.restaurant_members rm
+      WHERE rm.restaurant_id = order_delivery_events.restaurant_id
+        AND rm.user_id = (SELECT auth.uid())
+        AND rm.role IN ('member', 'staff')
+    )
+    OR (
+      EXISTS (
+        SELECT 1
+        FROM public.restaurant_members rm
+        WHERE rm.restaurant_id = order_delivery_events.restaurant_id
+          AND rm.user_id = (SELECT auth.uid())
+          AND rm.role = 'delivery'
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM public.orders o
+        WHERE o.id = order_delivery_events.order_id
+          AND o.restaurant_id = order_delivery_events.restaurant_id
+          AND o.assigned_delivery_user_id = (SELECT auth.uid())
+      )
+    )
+  );
+
 COMMIT;
