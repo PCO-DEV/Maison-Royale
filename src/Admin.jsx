@@ -263,6 +263,7 @@ export default function Admin() {
     return [];
   };
   const reservationActions = item => {
+    if (workspace?.role === 'co_admin' && !workspace.permissions?.reservations_manage) return [];
     if (item.status === 'pending') return [['confirmed', 'Confirm booking'], ['declined', 'Decline', 'danger']];
     if (item.status === 'confirmed') return [['completed', 'Mark completed'], ['cancelled', 'Cancel', 'danger']];
     return [];
@@ -303,7 +304,8 @@ export default function Admin() {
         </div>}
         {(['owner', 'admin'].includes(workspace.role) || (workspace.role === 'co_admin' && workspace.permissions.menu_manage)) && <MenuManagement />}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 18 }}>
-          <Panel>
+          {(workspace.role !== 'co_admin' || workspace.permissions.orders_view || workspace.role === 'delivery') && <Panel>
+
             <h2 style={sectionTitle}>Recent orders</h2>
             {data.orders.length ? data.orders.map(item => <details key={item.id} style={recordCard}>
               <summary style={summaryStyle}><span><b>Order #{item.order_number} · {item.customer_name}</b><small>{date(item.created_at)} · {item.status.replaceAll('_', ' ')}</small></span><span style={summaryHint}>Open full order ▼</span></summary>
@@ -329,8 +331,10 @@ export default function Admin() {
                 <div style={actionRow}>{orderActions(item).map(([action, label, tone]) => <ActionButton key={action} tone={tone} disabled={!!actionKey} onClick={() => updateOrderStage(item, action, label)}>{actionKey === 'orders:' + item.id ? 'Updating…' : label}</ActionButton>)}</div>{item.delivered_at && <Detail label="Marked delivered">{date(item.delivered_at)}{item.delivered_by_user_id ? ' · Staff delivery confirmed' : ''}</Detail>}{item.status === 'delivered' && <p style={muted}>Waiting for the customer to accept the order or report an issue from their secure tracking page.</p>}{['accepted_by_customer', 'rejected_by_customer'].includes(item.status) && <Detail label="Customer response">{item.status.replaceAll('_', ' ')}{item.customer_rejection_reasons?.length ? ' · ' + item.customer_rejection_reasons.join(', ') : ''}{item.customer_rejection_note ? ' · ' + item.customer_rejection_note : ''}</Detail>}
               </div>
             </details>) : <p style={muted}>No orders have been recorded yet.</p>}
-          </Panel>
-          {workspace.role !== 'delivery' && <Panel>
+          </Panel>}
+
+          {workspace.role !== 'delivery' && (workspace.role !== 'co_admin' || workspace.permissions.reservations_view) && <Panel>
+
             <h2 style={sectionTitle}>Reservations</h2>
             {data.reservations.length ? data.reservations.map(item => <details key={item.id} style={recordCard}>
               <summary style={summaryStyle}><span><b>Reservation #{item.reservation_number} · {item.customer_name}</b><small>{date(item.reservation_at)} · {item.guest_count} guests · {item.status}</small></span><span style={summaryHint}>Open full reservation ▼</span></summary>
@@ -361,7 +365,8 @@ export default function Admin() {
             </div>)}
           </div>
         </Panel>}
-        {['owner', 'admin'].includes(workspace.role) && <CoAdminManagement />}\n        <Panel style={{ marginTop: 18 }}><h2 style={sectionTitle}>Order workflow</h2><p style={muted}>New → Accepted → Preparing → Ready → Out for delivery → Completed. Reservations can be confirmed, declined, completed or cancelled. Changes are saved to Supabase and protected by the restaurant's membership policies. Delivery fees, availability and payment still require manual confirmation; no online payment is collected.</p><p style={{ fontSize: 11, color: '#8a8378' }}>Workspace: {workspace.restaurant.name}</p></Panel>
+        {['owner', 'admin'].includes(workspace.role) && <CoAdminManagement />}
+        <Panel style={{ marginTop: 18 }}><h2 style={sectionTitle}>Order workflow</h2><p style={muted}>New → Accepted → Preparing → Ready → Out for delivery → Completed. Reservations can be confirmed, declined, completed or cancelled. Changes are saved to Supabase and protected by the restaurant's membership policies. Delivery fees, availability and payment still require manual confirmation; no online payment is collected.</p><p style={{ fontSize: 11, color: '#8a8378' }}>Workspace: {workspace.restaurant.name}</p></Panel>
       </>}
       {!busy && session && !workspace && message && <Panel><p role="alert" style={alert}>{message}</p><button onClick={signOut} style={primaryButton}>Return to sign in</button></Panel>}
     </div>
