@@ -149,8 +149,19 @@ CREATE POLICY "Co-admin permission reservation updates"
   );
 
 DROP POLICY IF EXISTS "Co-admin permission menu writes" ON public.menu_items;
-CREATE POLICY "Co-admin permission menu writes"
-  ON public.menu_items AS RESTRICTIVE FOR ALL TO authenticated
+DROP POLICY IF EXISTS "Co-admin permission menu inserts" ON public.menu_items;
+DROP POLICY IF EXISTS "Co-admin permission menu updates" ON public.menu_items;
+DROP POLICY IF EXISTS "Co-admin permission menu deletes" ON public.menu_items;
+CREATE POLICY "Co-admin permission menu inserts"
+  ON public.menu_items AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM public.restaurant_members rm
+      WHERE rm.restaurant_id = menu_items.restaurant_id AND rm.user_id = (SELECT auth.uid())
+      AND rm.role IN ('owner','admin'))
+    OR public.has_restaurant_permission(menu_items.restaurant_id, 'menu_manage')
+  );
+CREATE POLICY "Co-admin permission menu updates"
+  ON public.menu_items AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (
     EXISTS (SELECT 1 FROM public.restaurant_members rm
       WHERE rm.restaurant_id = menu_items.restaurant_id AND rm.user_id = (SELECT auth.uid())
@@ -158,6 +169,14 @@ CREATE POLICY "Co-admin permission menu writes"
     OR public.has_restaurant_permission(menu_items.restaurant_id, 'menu_manage')
   )
   WITH CHECK (
+    EXISTS (SELECT 1 FROM public.restaurant_members rm
+      WHERE rm.restaurant_id = menu_items.restaurant_id AND rm.user_id = (SELECT auth.uid())
+      AND rm.role IN ('owner','admin'))
+    OR public.has_restaurant_permission(menu_items.restaurant_id, 'menu_manage')
+  );
+CREATE POLICY "Co-admin permission menu deletes"
+  ON public.menu_items AS RESTRICTIVE FOR DELETE TO authenticated
+  USING (
     EXISTS (SELECT 1 FROM public.restaurant_members rm
       WHERE rm.restaurant_id = menu_items.restaurant_id AND rm.user_id = (SELECT auth.uid())
       AND rm.role IN ('owner','admin'))
@@ -191,6 +210,39 @@ CREATE POLICY "Admins can update Maison Royale menu images"
 DROP POLICY IF EXISTS "Admins can delete Maison Royale menu images" ON storage.objects;
 CREATE POLICY "Admins can delete Maison Royale menu images"
   ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'menu-images'
+    AND (storage.foldername(name))[1] = '6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'
+    AND public.has_restaurant_permission('6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'::uuid, 'menu_manage')
+  );
+
+-- Restrictive checks ensure any older permissive storage policies cannot bypass co-admin permissions.
+DROP POLICY IF EXISTS "Co-admin permission menu image inserts" ON storage.objects;
+CREATE POLICY "Co-admin permission menu image inserts"
+  ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'menu-images'
+    AND (storage.foldername(name))[1] = '6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'
+    AND public.has_restaurant_permission('6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'::uuid, 'menu_manage')
+  );
+
+DROP POLICY IF EXISTS "Co-admin permission menu image updates" ON storage.objects;
+CREATE POLICY "Co-admin permission menu image updates"
+  ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING (
+    bucket_id = 'menu-images'
+    AND (storage.foldername(name))[1] = '6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'
+    AND public.has_restaurant_permission('6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'::uuid, 'menu_manage')
+  )
+  WITH CHECK (
+    bucket_id = 'menu-images'
+    AND (storage.foldername(name))[1] = '6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'
+    AND public.has_restaurant_permission('6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'::uuid, 'menu_manage')
+  );
+
+DROP POLICY IF EXISTS "Co-admin permission menu image deletes" ON storage.objects;
+CREATE POLICY "Co-admin permission menu image deletes"
+  ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
   USING (
     bucket_id = 'menu-images'
     AND (storage.foldername(name))[1] = '6b1a0a3f-5e1e-4ba3-b6be-2e39b68f5705'
